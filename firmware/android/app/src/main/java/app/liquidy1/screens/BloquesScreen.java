@@ -30,12 +30,23 @@ import app.liquidy1.ui.Look;
  * siguientes, retardo de fijado de 450 ms que se renueva al mover (hasta 12
  * veces) y caída que se acelera cada 10 líneas. El reloj no corre por cuadro:
  * se programa el próximo suceso (caída o fijado) y solo entonces se redibuja.
+ *
+ * Blocks: four-cell pieces fall; full rows disappear.
+ *
+ *   Wheel: move ← → · ⏭ / ⏮: rotate right / left
+ *   Center: fast drop · held center: pause · ⏯: hold the piece
+ *   ↩: pause (while paused, ↩ exits)
+ *
+ * Seven-bag (each piece appears once per bag), ghost piece, next three, 450 ms
+ * lock delay renewed on move (up to 12 times) and fall that speeds up every
+ * 10 lines. The clock does not run per frame: the next event (fall or lock) is
+ * scheduled and only then is it redrawn.
  */
 public final class BloquesScreen extends Screen {
     private static final int COLS = 10, ROWS = 20, CELL = 16, MINI = 11;
     private static final int BX = 160, BY = 20;
     private static final int[] COLORS = {0xFF5AD2FF, 0xFFFFD23C, 0xFFB07CFF, 0xFF5EE07A, 0xFFFF5A78, 0xFF4D7DFF, 0xFFFF9A3C};
-    // Celdas de cada pieza en giro 0, dentro de su caja (n = lado): I O T S Z J L.
+    // Celdas de cada pieza en giro 0, dentro de su caja (n = lado): I O T S Z J L. · Cells of each piece at rotation 0, inside its box (n = side): I O T S Z J L.
     private static final int[][][] BASE = {
             {{0, 1}, {1, 1}, {2, 1}, {3, 1}},
             {{0, 0}, {1, 0}, {0, 1}, {1, 1}},
@@ -52,7 +63,7 @@ public final class BloquesScreen extends Screen {
 
     private enum State { READY, PLAY, PAUSED, CLEARING, OVER }
 
-    private final int[][] board = new int[ROWS][COLS];   // 0 vacío; si no, color + 1
+    private final int[][] board = new int[ROWS][COLS];   // 0 vacío; si no, color + 1 · 0 empty; otherwise color + 1
     private final List<Integer> queue = new ArrayList<>();
     private State state = State.READY;
     private int piece, rot, px, py, hold = -1;
@@ -74,8 +85,8 @@ public final class BloquesScreen extends Screen {
         bake();
     }
 
-    // --- Piezas -------------------------------------------------------------------
-    /** Celda k de la pieza t en el giro r: {x, y} dentro de su caja. */
+    // --- Piezas · Pieces -------------------------------------------------------------------
+    /** Celda k de la pieza t en el giro r: {x, y} dentro de su caja. · Cell k of piece t at rotation r: {x, y} inside its box. */
     private static int cx(int t, int r, int k) {
         int x = BASE[t][k][0], y = BASE[t][k][1], n = BOX[t];
         for (int i = 0; i < r; i++) { int nx = n - 1 - y; y = x; x = nx; }
@@ -139,7 +150,7 @@ public final class BloquesScreen extends Screen {
         invalidate();
     }
 
-    // --- Reloj --------------------------------------------------------------------
+    // --- Reloj · Clock ---------------------------------------------------------------------
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (state == State.CLEARING) { finishClear(); return; }
@@ -170,7 +181,7 @@ public final class BloquesScreen extends Screen {
         postDelayed(tick, Math.max(5, next - now));
     }
 
-    /** Tras mover o girar: si ya puede caer, sin fijado; si sigue apoyada, se renueva (hasta 12). */
+    /** Tras mover o girar: si ya puede caer, sin fijado; si sigue apoyada, se renueva (hasta 12). · After moving or rotating: if it can fall, no lock; if still resting, renew it (up to 12). */
     private void touched() {
         long now = SystemClock.uptimeMillis();
         if (fits(piece, rot, px, py + 1)) lockAt = 0;
@@ -230,7 +241,7 @@ public final class BloquesScreen extends Screen {
         invalidate();
     }
 
-    // --- Entrada ------------------------------------------------------------------
+    // --- Entrada · Input ------------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) {
         if (state != State.PLAY) { app.click.edge(); return; }
         if (fits(piece, rot, px + dir, py)) { px += dir; app.click.step(0); touched(); }
@@ -240,6 +251,9 @@ public final class BloquesScreen extends Screen {
 
     // Centro: corto = caída rápida (o empezar / seguir); mantenido = pausa, en
     // cuanto se cumple el tiempo de pulsación larga, sin esperar a soltar.
+    //
+    // Center: short = fast drop (or start / continue); held = pause, as soon as the
+    // long-press time is reached, without waiting for release.
     private boolean centerHeld;
     private final Runnable centerHold = new Runnable() {
         @Override public void run() {
@@ -275,7 +289,7 @@ public final class BloquesScreen extends Screen {
         invalidate();
     }
 
-    /** Gira: dir > 0 a la derecha, < 0 a la izquierda (con patadas contra paredes y suelo). */
+    /** Gira: dir > 0 a la derecha, < 0 a la izquierda (con patadas contra paredes y suelo). · Rotates: dir > 0 right, < 0 left (with kicks against walls and floor). */
     private void rotate(int dir) {
         int nr = (rot + (dir > 0 ? 1 : 3)) % 4;
         for (int[] k : KICKS) {
@@ -293,14 +307,14 @@ public final class BloquesScreen extends Screen {
         app.click.edge();
     }
 
-    /** ⏭ gira a la derecha; ⏮, a la izquierda. */
+    /** ⏭ gira a la derecha; ⏮, a la izquierda. · ⏭ rotates right; ⏮, left. */
     @Override public boolean onPrevNext(int dir) {
         if (state != State.PLAY) { app.click.edge(); return true; }
         rotate(dir);
         return true;
     }
 
-    /** ⏯ guarda la pieza (una vez por pieza); fuera de partida, empieza o sigue. */
+    /** ⏯ guarda la pieza (una vez por pieza); fuera de partida, empieza o sigue. · ⏯ holds the piece (once per piece); outside a game, starts or continues. */
     @Override public boolean onPlay() {
         if (state == State.PLAY) {
             if (holdUsed) { app.click.edge(); return true; }
@@ -321,15 +335,15 @@ public final class BloquesScreen extends Screen {
 
     @Override public boolean onBack() {
         if (state == State.PLAY) { pause(); return true; }
-        return false;                        // en pausa, al empezar o al terminar: salir
+        return false;                        // en pausa, al empezar o al terminar: salir · while paused, at start or at end: exit
     }
 
     @Override public void onHidden() { pause(); }
 
-    /** ⏮ ⏭ son del juego: mantenerlos no adelanta la canción. */
+    /** ⏮ ⏭ son del juego: mantenerlos no adelanta la canción. · ⏮ ⏭ belong to the game: holding them does not seek the track. */
     @Override public boolean ownsPrevNext() { return true; }
 
-    // --- Celdas de vidrio -----------------------------------------------------------
+    // --- Celdas de vidrio · Glass cells ---------------------------------------------------
     private static void bake() {
         if (cells != null) return;
         cells = new Bitmap[COLORS.length];
@@ -347,7 +361,7 @@ public final class BloquesScreen extends Screen {
         g.drawRoundRect(new RectF(1.75f, 1.75f, CELL - 1.75f, CELL - 1.75f), 3, 3, q);
     }
 
-    /** Gema de vidrio: degradado de su color, canto claro arriba, contraluz abajo. */
+    /** Gema de vidrio: degradado de su color, canto claro arriba, contraluz abajo. · Glass gem: gradient of its color, light edge on top, backlight below. */
     private static Bitmap gem(int color, int s) {
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas g = new Canvas(b);
@@ -357,10 +371,10 @@ public final class BloquesScreen extends Screen {
         q.setShader(new LinearGradient(0, 1, 0, s - 1, mix(color, 0xFFFFFFFF, 0.38f), mix(color, 0xFF000000, 0.12f), Shader.TileMode.CLAMP));
         g.drawRoundRect(rr, rad, rad, q);
         q.setShader(null);
-        // Barniz arriba.
+        // Barniz arriba. · Gloss on top.
         q.setColor(0x33FFFFFF);
         g.drawRoundRect(new RectF(2, 2, s - 2, s * 0.48f), rad * 0.8f, rad * 0.8f, q);
-        // Canto: claro arriba, luz de su color abajo.
+        // Canto: claro arriba, luz de su color abajo. · Edge: light on top, colored light below.
         q.setStyle(Paint.Style.STROKE);
         q.setStrokeWidth(1f);
         q.setShader(new LinearGradient(0, 1, 0, s - 1, new int[]{0xE6FFFFFF, 0x00FFFFFF, mix(color, 0xFFFFFFFF, 0.6f) & 0x99FFFFFF},
@@ -375,11 +389,11 @@ public final class BloquesScreen extends Screen {
         return 0xFF000000 | Math.round(ar + (br - ar) * t) << 16 | Math.round(ag + (bg - ag) * t) << 8 | Math.round(ab + (bb - ab) * t);
     }
 
-    // --- Dibujo -------------------------------------------------------------------
+    // --- Dibujo · Drawing ------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         c.drawBitmap(Look.blurredWallpaper(), 0, 0, null);
         c.drawColor(0x73000000);
-        // Tablero.
+        // Tablero. · Board.
         Look.drawPanel(c, BX - 6, BY - 6, COLS * CELL + 12, ROWS * CELL + 12, 14, 0.82f, false);
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
@@ -418,7 +432,7 @@ public final class BloquesScreen extends Screen {
     }
 
     private void drawSide(Canvas c) {
-        // Izquierda: guardada y marcador.
+        // Izquierda: guardada y marcador. · Left: held piece and score.
         Look.drawPanel(c, 12, BY - 6, 134, 332, 18, 0.62f, false);
         label(c, "Guardada", 79, BY + 18);
         if (hold >= 0) mini(c, hold, 79, BY + 50);
@@ -428,7 +442,7 @@ public final class BloquesScreen extends Screen {
         big(c, String.valueOf(level), 79, BY + 214);
         label(c, "Líneas", 79, BY + 260);
         big(c, String.valueOf(lines), 79, BY + 288);
-        // Derecha: siguientes y récord.
+        // Derecha: siguientes y récord. · Right: next pieces and best score.
         Look.drawPanel(c, 334, BY - 6, 134, 332, 18, 0.62f, false);
         label(c, "Siguen", 401, BY + 18);
         for (int i = 0; i < 3 && i < queue.size(); i++) mini(c, queue.get(i), 401, BY + 52 + i * 58);
@@ -446,7 +460,7 @@ public final class BloquesScreen extends Screen {
         Look.drawTextCentered(c, s, cxp, y, 120);
     }
 
-    /** Pieza pequeña centrada en (cxp, cyp). */
+    /** Pieza pequeña centrada en (cxp, cyp). · Small piece centered at (cxp, cyp). */
     private void mini(Canvas c, int t, float cxp, float cyp) {
         int minX = 9, maxX = -1, minY = 9, maxY = -1;
         for (int k = 0; k < 4; k++) {
@@ -460,7 +474,7 @@ public final class BloquesScreen extends Screen {
         }
     }
 
-    /** Tarjeta de vidrio sobre el tablero: título, acción y pista. */
+    /** Tarjeta de vidrio sobre el tablero: título, acción y pista. · Glass card over the board: title, action and hint. */
     private void card(Canvas c, String title, String action, String hint, String hint2) {
         c.drawColor(0x59000000);
         Look.drawPanel(c, 116, 110, 248, 140, 26, 0.86f, false);

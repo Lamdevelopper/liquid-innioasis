@@ -14,6 +14,10 @@ import app.liquidy1.library.Library;
  * ⏮ ⏭ ⏯ cuando el launcher no está delante (pantalla apagada, otra app).
  * Con el keylayout de Rockbox la rueda llega como MEDIA_PLAY/PAUSE: se
  * traduce por escáner para que girar la rueda no pause la música.
+ *
+ * ⏮ ⏭ ⏯ when the launcher is not in front (screen off, another app). With the
+ * Rockbox keylayout the wheel arrives as MEDIA_PLAY/PAUSE: translated by
+ * scancode so turning the wheel does not pause the music.
  */
 public final class MediaButtonReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
@@ -22,8 +26,11 @@ public final class MediaButtonReceiver extends BroadcastReceiver {
         Prefs.init(c);
         // Manda otro launcher (serie, Rockbox): sus botones son suyos. Si no,
         // ⏯ en el de serie también encendía la música de Liquid por detrás.
+        //
+        // Another launcher (stock, Rockbox) is in charge: its buttons are its own.
+        // Otherwise, ⏯ on the stock launcher also turned Liquid's music on in the background.
         if (!"liquid".equals(Prefs.str(Inicio.KEY, "liquid"))) return;
-        if (Prefs.locked()) {                     // bloqueo de teclas: tampoco con la pantalla apagada
+        if (Prefs.locked()) {                     // bloqueo de teclas: tampoco con la pantalla apagada · key lock: not with the screen off either
             if (isOrderedBroadcast()) abortBroadcast();
             return;
         }

@@ -18,6 +18,11 @@ import app.liquidy1.ui.Look;
  * grande, una barra con su posición y una línea que explica qué hace. El cambio
  * se oye al momento sobre lo que suena. ⏮ ⏭ dan pasos finos; centro o ↩ vuelven
  * (en la pantalla, ◀ ▶: Inter no tiene ⏮ ⏭).
+ *
+ * Adjust a sound value with the wheel, like the iPod volume: large number, a bar
+ * with its position and a line explaining what it does. The change is heard
+ * immediately on what is playing. ⏮ ⏭ give fine steps; center or ↩ returns (on
+ * screen, ◀ ▶: Inter has no ⏮ ⏭).
  */
 public final class ValueScreen extends Screen {
     private final Ajustes.Param p;
@@ -31,7 +36,7 @@ public final class ValueScreen extends Screen {
     private void change(int dir, boolean fine, int speed) {
         int v = p.get();
         int n = p.stepped(v, dir, fine);
-        // Girando deprisa, pasos más largos (sin saltarse el cero).
+        // Girando deprisa, pasos más largos (sin saltarse el cero). · Turning fast, longer steps (without skipping zero).
         if (!fine && speed >= 3 && p.choices == null) {
             for (int i = 0; i < 3; i++) {
                 int m = p.stepped(n, dir, false);
@@ -73,7 +78,7 @@ public final class ValueScreen extends Screen {
         Look.text(Look.medium, 13, Look.CREAM_2);
         Look.drawTextCentered(c, p.label, 240, 70, 420);
 
-        // Barra: desde el cero (o el mínimo) hasta el valor; el cero se marca.
+        // Barra: desde el cero (o el mínimo) hasta el valor; el cero se marca. · Bar: from zero (or the minimum) to the value; zero is marked.
         Paint f = Look.fill;
         f.setShader(null);
         f.setStyle(Paint.Style.FILL);

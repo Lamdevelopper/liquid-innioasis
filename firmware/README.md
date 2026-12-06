@@ -37,7 +37,13 @@ Copia `audio/PerfilesPersonales.java.ejemplo` como `PerfilesPersonales.java` par
 
 ## Fondos
 
-Los fondos públicos están en `fotos/fondos-ia/`. Si pones otros en `fotos/fondos/NN-nombre/escritorio.png`, el build también los incluye (esa carpeta no se publica).
+Hay tres orígenes, en este orden en el selector:
+
+1. Los que se dibujan por código: Liquid y Liquid claro (`Look.GENERATED`).
+2. Los que van dentro del APK: `fotos/fondos-ia/` (públicos) y, si existe, `fotos/fondos/NN-nombre/escritorio.png` (no se publica).
+3. Los del usuario: PNG o JPG en `Liquid/Wallpapers` de la tarjeta. Se recortan a 4:3 desde el centro y se leen reducidos para no agotar la memoria.
+
+Las carpetas que toca el usuario en la tarjeta van en inglés: `Liquid/Wallpapers` y `Liquid/Backup`.
 
 ## Capturas
 

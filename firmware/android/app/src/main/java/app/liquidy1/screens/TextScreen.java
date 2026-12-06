@@ -10,7 +10,7 @@ import app.liquidy1.LiquidActivity;
 import app.liquidy1.nav.Screen;
 import app.liquidy1.ui.Look;
 
-/** Texto informativo en un panel de vidrio a lo ancho (Ayuda, Acerca de, lo que llega después). */
+/** Texto informativo en un panel de vidrio a lo ancho (Ayuda, Acerca de, lo que llega después). · Informational text in a full-width glass panel (Help, About, what comes next). */
 public class TextScreen extends Screen {
     private final String body;
     private StaticLayout layout;

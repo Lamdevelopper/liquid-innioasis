@@ -16,6 +16,10 @@ import app.liquidy1.Prefs;
  * Clic de la rueda configurable, como en Rockbox: Clásico, Suave, Madera o
  * Ninguno. Los sonidos se sintetizan una vez a WAV y se cargan en SoundPool,
  * que es lo de menor latencia en API 17. El tono sube con la velocidad.
+ *
+ * Configurable wheel click, as in Rockbox: Clásico, Suave, Madera or Ninguno.
+ * Sounds are synthesized once to WAV and loaded into SoundPool, the lowest-latency
+ * option on API 17. Pitch rises with speed.
  */
 public final class WheelClick {
     private final SoundPool pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
@@ -70,14 +74,14 @@ public final class WheelClick {
             double t = (double) i / n;
             double env = Math.pow(1 - t, 3);
             double s;
-            if (kind == 1) {                       // Suave: tono de 1,9 kHz
+            if (kind == 1) {                       // Suave: tono de 1,9 kHz · Suave: 1.9 kHz tone
                 s = Math.sin(2 * Math.PI * 1900 * i / RATE) * Math.exp(-t * 5);
             } else {
                 double noise = r.nextDouble() * 2 - 1;
-                if (kind == 0) {                   // Clásico: ruido con paso alto
+                if (kind == 0) {                   // Clásico: ruido con paso alto · Clásico: noise with high-pass
                     s = (noise - prev) * 0.6;
                     prev = noise;
-                } else {                           // Madera: resonador en 900 Hz
+                } else {                           // Madera: resonador en 900 Hz · Madera: 900 Hz resonator
                     double w = 2 * Math.PI * 900 / RATE;
                     double y = noise * 0.2 + 2 * 0.97 * Math.cos(w) * bp1 - 0.97 * 0.97 * bp2;
                     bp2 = bp1;

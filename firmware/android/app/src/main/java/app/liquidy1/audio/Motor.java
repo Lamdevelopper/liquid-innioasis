@@ -26,6 +26,23 @@ import java.util.Iterator;
  * - Fuentes de más de 48 kHz (el máximo de AudioTrack en Android 4.2): diezmado
  *   2:1 con FIR de fase lineal (Kaiser, ≈ 100 dB de rechazo), no el remuestreador
  *   del sistema.
+ *
+ * Liquid audio engine. Two threads:
+ * - **Decoder:** reads and decodes ahead of what is playing, up to ~3 s, into a
+ *   queue of 16-bit PCM blocks. That way a card stall (FAT on SD sometimes stops
+ *   for hundreds of ms) is not heard. When a track ends it continues with the
+ *   next one if it is already prepared: no gaps.
+ * - **Output:** takes blocks, runs them through {@link Dsp} and writes them to a
+ *   ~250 ms AudioTrack, so settings are heard right away. It only writes what
+ *   fits: it never blocks in write().
+ *
+ * Quality, in order:
+ * - Everything neutral and a 16-bit source: samples go out as-is (bit-exact).
+ * - Otherwise, double-precision math and, on the way back to 16 bits, TPDF
+ *   dither (with optional noise shaping), never truncation.
+ * - Sources above 48 kHz (the AudioTrack maximum on Android 4.2): 2:1
+ *   decimation with a linear-phase FIR (Kaiser, ≈ 100 dB rejection), not the
+ *   system resampler.
  */
 public final class Motor {
     private static Motor instance;
@@ -41,7 +58,7 @@ public final class Motor {
         return instance;
     }
 
-    /** Un ajuste de sonido cambió: se aplica al momento sobre lo que suena. */
+    /** Un ajuste de sonido cambió: se aplica al momento sobre lo que suena. · A sound setting changed: applied immediately to what is playing. */
     public static void settingsChanged() {
         Motor m = instance;
         if (m == null) return;
@@ -50,10 +67,10 @@ public final class Motor {
         synchronized (m.lock) { m.lock.notifyAll(); }
     }
 
-    /** Aleatorio activo: para ReplayGain «Pista en aleatorio». */
+    /** Aleatorio activo: para ReplayGain «Pista en aleatorio». · Shuffle on: for ReplayGain «Pista en aleatorio». */
     public static volatile boolean shuffle;
 
-    /** Qué hace ahora la salida, para Ajustes → Sonido (bit a bit, dither, diezmado). */
+    /** Qué hace ahora la salida, para Ajustes → Sonido (bit a bit, dither, diezmado). · What the output is doing now, for Ajustes → Sonido (bit-exact, dither, decimation). */
     public static volatile String status = "Sin sonar";
     private int statusKey = -1;
 
@@ -66,20 +83,20 @@ public final class Motor {
         int key = (bypass ? 1 : 2) + srcRate * 4 + cfg.dither() * 2_000_000;
         if (key == statusKey) return;
         statusKey = key;
-        // Corto: cabe en la vista previa de Ajustes.
+        // Corto: cabe en la vista previa de Ajustes. · Short: fits in the Settings preview.
         if (bypass) { status = "Bit a bit · " + khz(rate); return; }
         if (srcRate != rate) { status = khz(srcRate) + " → " + khz(rate); return; }
         status = "64 → 16 bits · " + new String[]{"TPDF", "TPDF modelado", "sin dither"}[cfg.dither()];
     }
 
-    // --- Cola de bloques -----------------------------------------------------------------
+    // --- Cola de bloques · Block queue -----------------------------------------------------
     private static final int BLOCK = 8192, POOL = 48, MAX_READ = 65536;
-    /** Lo que se decodifica por delante: unos 3 s a 44,1 kHz. */
+    /** Lo que se decodifica por delante: unos 3 s a 44,1 kHz. · What is decoded ahead: about 3 s at 44.1 kHz. */
     private static final int AHEAD = 132300;
 
     private static final class Block {
         DspDeck deck;
-        /** Dónde empieza el bloque en {@link #ring} (en muestras). */
+        /** Dónde empieza el bloque en {@link #ring} (en muestras). · Where the block starts in {@link #ring} (in samples). */
         int base;
         int frames;
         boolean eos;
@@ -91,12 +108,12 @@ public final class Motor {
     private int queued;
     private final ArrayList<DspDeck> toRelease = new ArrayList<>();
 
-    // Bajo lock.
-    private DspDeck cur;          // lo que suena (o sonará)
-    private DspDeck dec;          // lo que se decodifica
-    private DspDeck lastEos;      // la última pista cuyo final ya está en la cola
-    private boolean decDone;      // dec llegó al final y no hay siguiente
-    private int epoch;            // sube con cada vaciado (pista nueva, salto)
+    // Bajo lock. · Under lock.
+    private DspDeck cur;          // lo que suena (o sonará) · what is playing (or will play)
+    private DspDeck dec;          // lo que se decodifica · what is being decoded
+    private DspDeck lastEos;      // la última pista cuyo final ya está en la cola · the last track whose end is already in the queue
+    private boolean decDone;      // dec llegó al final y no hay siguiente · dec reached the end and there is no next
+    private int epoch;            // sube con cada vaciado (pista nueva, salto) · increments on every flush (new track, seek)
     private boolean flushOut;
     private int startMs;
 
@@ -106,10 +123,13 @@ public final class Motor {
     private Motor() {
         // Un solo arreglo para todos los bloques: 48 reservas de 32 KB disparaban
         // 48 GC seguidos de Dalvik y cortes en el primer segundo.
+        //
+        // One array for all blocks: 48 reservations of 32 KB triggered 48 back-to-back
+        // Dalvik GCs and dropouts in the first second.
         for (int i = 0; i < POOL; i++) { Block b = new Block(); b.base = i * BLOCK * 2; pool.add(b); }
     }
 
-    /** Vacía la cola y empieza de nuevo en d (bajo lock). */
+    /** Vacía la cola y empieza de nuevo en d (bajo lock). · Empties the queue and starts over at d (under lock). */
     private void flushTo(DspDeck d) {
         epoch++;
         while (!queue.isEmpty()) recycle(queue.poll());
@@ -130,7 +150,7 @@ public final class Motor {
         pool.add(b);
     }
 
-    // --- Desde el hilo principal -------------------------------------------------------------
+    // --- Desde el hilo principal · From the main thread ---------------------------------------
     void play(DspDeck d) {
         synchronized (lock) {
             if (cur != d) {
@@ -162,7 +182,7 @@ public final class Motor {
         if (d == cur) dsp.setVolume(d.volume);
     }
 
-    /** Player cambió la siguiente pista de d: si el decodificador ya acabó d, sigue con ella. */
+    /** Player cambió la siguiente pista de d: si el decodificador ya acabó d, sigue con ella. · Player changed d's next track: if the decoder already finished d, it continues with it. */
     void nextChanged(DspDeck d) {
         synchronized (lock) {
             DspDeck n = d.next;
@@ -179,7 +199,7 @@ public final class Motor {
             d.playing = false;
             if (cur == d) { cur = null; flushTo(null); }
             if (dec == d) {
-                // Era la siguiente, ya decodificándose: fuera sus bloques.
+                // Era la siguiente, ya decodificándose: fuera sus bloques. · It was the next one, already being decoded: drop its blocks.
                 Iterator<Block> it = queue.iterator();
                 while (it.hasNext()) {
                     Block b = it.next();
@@ -207,7 +227,7 @@ public final class Motor {
         return Math.max(0, d.seekReq);
     }
 
-    // --- Hilo decodificador ----------------------------------------------------------------------
+    // --- Hilo decodificador · Decoder thread -------------------------------------------------------
     private final short[] tmp = new short[MAX_READ * 2];
 
     private void decodeLoop() {
@@ -246,7 +266,7 @@ public final class Motor {
                 continue;
             }
             synchronized (lock) {
-                if (ep != epoch || dec != d) continue;      // se vació mientras tanto: fuera
+                if (ep != epoch || dec != d) continue;      // se vació mientras tanto: fuera · it was flushed meanwhile: drop
                 if (n < 0) {
                     Block e = pool.poll();
                     e.deck = d;
@@ -274,7 +294,7 @@ public final class Motor {
         }
     }
 
-    // --- Hilo de salida -----------------------------------------------------------------------------
+    // --- Hilo de salida · Output thread -------------------------------------------------------------
     private final Dsp dsp = new Dsp();
     private int appliedVer = -1, appliedRate = -1;
     private AudioTrack track;
@@ -283,7 +303,7 @@ public final class Motor {
     private volatile long headCache;
     private volatile long curStartFrame;
     private volatile int curStartMs;
-    /** Tras un vaciado, la posición que se muestra hasta que la salida lo atienda. */
+    /** Tras un vaciado, la posición que se muestra hasta que la salida lo atienda. · After a flush, the position shown until the output catches up. */
     private volatile int pendingFlushMs = -1;
     private volatile DspDeck doneDeck;
     private volatile long doneAtFrame = -1, prevStartFrame;
@@ -332,7 +352,7 @@ public final class Motor {
         }
 
         if (flush) {
-            // Pista nueva o salto: fuera lo que quedaba de antes.
+            // Pista nueva o salto: fuera lo que quedaba de antes. · New track or seek: drop what was left from before.
             finishPendingCompletion();
             destroyTrack();
             outOff = outLen = 0;
@@ -371,6 +391,10 @@ public final class Motor {
         // La salida sonando, con datos dentro y el cabezal quieto: el AudioTrack se
         // atascó (pasaba a veces al cambiar de canción: sonaba «en play» pero mudo,
         // y pausa/play no lo arreglaba, solo un salto). Se rehace como un salto.
+        //
+        // Output playing, with data inside and the head still: the AudioTrack got
+        // stuck (it happened sometimes on track change: it looked «playing» but was
+        // mute, and pause/play did not fix it, only a seek). It is rebuilt as a seek.
         if (track != null && track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
                 && written > headCache && SystemClock.uptimeMillis() - lastHeadMove > STALL_MS) {
             recover(c, "cabezal quieto");
@@ -384,7 +408,7 @@ public final class Motor {
             return;
         }
 
-        // Se procesa en tramos de 1024 cuadros (23 ms): poca latencia entre escrituras.
+        // Se procesa en tramos de 1024 cuadros (23 ms): poca latencia entre escrituras. · Processed in 1024-frame chunks (23 ms): low latency between writes.
         if (block == null) {
             synchronized (lock) {
                 block = queue.poll();
@@ -412,16 +436,16 @@ public final class Motor {
     private Block block;
     private int blockOff;
 
-    /** Al empezar, el track espera a tener medio búfer: sin vacíos al arrancar. */
+    /** Al empezar, el track espera a tener medio búfer: sin vacíos al arrancar. · On start, the track waits until it has half a buffer: no gaps at startup. */
     private void ensurePlaying(boolean force) {
         if (track == null || track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) return;
         if (force || written - headCache >= bufFrames / 2) {
             track.play();
-            lastHeadMove = SystemClock.uptimeMillis();   // tras una pausa el cabezal arranca de nuevo
+            lastHeadMove = SystemClock.uptimeMillis();   // tras una pausa el cabezal arranca de nuevo · after a pause the head starts again
         }
     }
 
-    /** Escribe lo preparado que quepa, sin bloquear. */
+    /** Escribe lo preparado que quepa, sin bloquear. · Writes as much prepared data as fits, without blocking. */
     private void writeStaged() throws InterruptedException {
         if (!ensureTrack(outRateStaged)) { recover(cur, "no se pudo crear el AudioTrack"); return; }
         long free = bufFrames - (written - headCache);
@@ -432,7 +456,7 @@ public final class Motor {
         else if (w < 0) recover(cur, "write() = " + w);
     }
 
-    /** Sin avanzar este tiempo con la salida en marcha, se da por atascada. */
+    /** Sin avanzar este tiempo con la salida en marcha, se da por atascada. · If it does not advance this long with the output running, it is considered stuck. */
     private static final long STALL_MS = 700;
     private long lastRecover;
 
@@ -440,13 +464,17 @@ public final class Motor {
      * Rehace la salida en la posición que se oía, como un salto (que es lo que
      * arreglaba el silencio a mano): AudioTrack nuevo, cola nueva y el
      * decodificador recolocado.
+     *
+     * Rebuilds the output at the position that was heard, like a seek (which is
+     * what fixed the silence by hand): new AudioTrack, new queue and the decoder
+     * repositioned.
      */
     private void recover(DspDeck c, String why) throws InterruptedException {
         if (c == null) return;
         int pos = Math.max(0, curStartMs + (int) (Math.max(0, headCache - curStartFrame) * 1000 / Math.max(1, outRate)));
         android.util.Log.w("motor", "salida atascada (" + why + "): se rehace en " + pos + " ms");
         destroyTrack();
-        // Si vuelve a fallar enseguida (el sistema no da AudioTrack), sin bucle a tope.
+        // Si vuelve a fallar enseguida (el sistema no da AudioTrack), sin bucle a tope. · If it fails again soon (the system gives no AudioTrack), no tight loop.
         long now = SystemClock.uptimeMillis();
         if (now - lastRecover < 1000) Thread.sleep(250);
         lastRecover = now;
@@ -457,7 +485,7 @@ public final class Motor {
         }
     }
 
-    /** Fin de la pista d en la cola: la siguiente sigue sin hueco, o se espera a que se oiga todo. */
+    /** Fin de la pista d en la cola: la siguiente sigue sin hueco, o se espera a que se oiga todo. · End of track d in the queue: the next one continues without a gap, or it waits to hear everything. */
     private void endOfStream(DspDeck d) {
         DspDeck nx = d.next;
         boolean nextQueued;
@@ -480,7 +508,7 @@ public final class Motor {
             dsp.setVolume(nx.volume);
             return;
         }
-        // Fin de verdad (u otra frecuencia): un poco de silencio empuja la cola y se espera a oírla.
+        // Fin de verdad (u otra frecuencia): un poco de silencio empuja la cola y se espera a oírla. · Real end (or another sample rate): a little silence pushes the queue and waits to hear it.
         drainTarget = written;
         drainDeck = d;
         int pad = Math.min(BLOCK, Math.max(256, bufFrames / 2));
@@ -492,7 +520,7 @@ public final class Motor {
         lastHeadMove = SystemClock.uptimeMillis();
     }
 
-    /** La pista terminó y ya se oyó entera. */
+    /** La pista terminó y ya se oyó entera. · The track ended and was fully heard. */
     private void endOfTrack(DspDeck d) {
         if (d == null) return;
         DspDeck nx = d.next;
@@ -500,7 +528,7 @@ public final class Motor {
             d.playing = false;
             Block f = queue.peekFirst();
             if (nx != null && nx.prepared && !nx.released && (dec == nx || (f != null && f.deck == nx))) {
-                // La siguiente ya está en la cola (otra frecuencia de muestreo): sigue sola.
+                // La siguiente ya está en la cola (otra frecuencia de muestreo): sigue sola. · The next one is already in the queue (another sample rate): it continues on its own.
                 nx.playing = true;
                 cur = nx;
             }
@@ -511,7 +539,7 @@ public final class Motor {
         d.postCompletion();
     }
 
-    /** Pasa un bloque a out: tal cual o por la cadena DSP. */
+    /** Pasa un bloque a out: tal cual o por la cadena DSP. · Moves a block to out: as-is or through the DSP chain. */
     private void prepare(DspDeck c, short[] pcm, int off, int n, int rate) {
         int ver = cfgVer;
         if (ver != appliedVer || rate != appliedRate) {
@@ -548,7 +576,7 @@ public final class Motor {
         procNanos += System.nanoTime() - t0;
         procFrames += frames;
         long now = SystemClock.uptimeMillis();
-        if (statAt == 0) statAt = now;                    // la primera medida incluye el arranque del JIT
+        if (statAt == 0) statAt = now;                    // la primera medida incluye el arranque del JIT · the first measurement includes JIT startup
         if (now - statAt > 30000 && procFrames > 0) {
             android.util.Log.i("motor", String.format(java.util.Locale.ROOT, "DSP: %.1f %% de un núcleo a %d Hz, limitador %d, recortes %d",
                     100.0 * procNanos / 1e9 / (procFrames / (double) rate), rate, dsp.limited, clips));
@@ -559,7 +587,7 @@ public final class Motor {
         }
     }
 
-    // --- Vuelta a 16 bits -----------------------------------------------------------------------
+    // --- Vuelta a 16 bits · Back to 16 bits --------------------------------------------------------
     private int seed = 0x2545F491;
     private double errL, errR;
     private int clips;
@@ -568,6 +596,10 @@ public final class Motor {
      * A 16 bits. TPDF: la diferencia de dos uniformes de 16 bits (de un solo número
      * aleatorio) da ruido triangular de ±1 LSB. Con modelado, el error de cada
      * muestra se resta de la siguiente: el ruido se va a los agudos, donde se oye menos.
+     *
+     * To 16 bits. TPDF: the difference of two 16-bit uniforms (from a single random
+     * number) gives ±1 LSB triangular noise. With shaping, each sample's error is
+     * subtracted from the next: the noise moves to the highs, where it is less audible.
      */
     private void quantize(int frames) {
         final int mode = cfg.dither();
@@ -599,10 +631,10 @@ public final class Motor {
         clips += cl;
     }
 
-    // --- ReplayGain ------------------------------------------------------------------------------
+    // --- ReplayGain · ReplayGain -------------------------------------------------------------------
     private double replayGainDb(DspDeck c) {
         Dsp.Config k = cfg;
-        // El del perfil manda (Voz clara, Noche); si no, el volumen parejo de Sonido.
+        // El del perfil manda (Voz clara, Noche); si no, el volumen parejo de Sonido. · The profile's value wins (Voz clara, Noche); otherwise, Sonido's even volume.
         int mode = k.rg > 0 ? k.rg : Nivel.modo();
         if (mode == 0 || c.rg == null) return 0;
         boolean album = mode == 2 || (mode == 3 && !shuffle);
@@ -614,7 +646,7 @@ public final class Motor {
         return g;
     }
 
-    // --- AudioTrack ----------------------------------------------------------------------------
+    // --- AudioTrack · AudioTrack ------------------------------------------------------------------
     private static int effectiveRate(int r) {
         while (r > 48000) r /= 2;
         return r;
@@ -622,12 +654,12 @@ public final class Motor {
 
     private final Decimator decim = new Decimator(), decim2 = new Decimator();
 
-    /** false si el sistema no dio un AudioTrack utilizable. */
+    /** false si el sistema no dio un AudioTrack utilizable. · false if the system gave no usable AudioTrack. */
     private boolean ensureTrack(int rate) {
         if (track != null && trackRate == rate) return true;
         destroyTrack();
         int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        int bytes = Math.max(min * 2, rate / 4 * 4);          // ≈ 250 ms: los ajustes se oyen enseguida
+        int bytes = Math.max(min * 2, rate / 4 * 4);          // ≈ 250 ms: los ajustes se oyen enseguida · ≈ 250 ms: settings are heard right away
         AudioTrack t;
         try {
             t = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO,
@@ -635,7 +667,7 @@ public final class Motor {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        // Sin inicializar, write() devuelve error y play() no suena: era un silencio «en play».
+        // Sin inicializar, write() devuelve error y play() no suena: era un silencio «en play». · Uninitialized, write() returns an error and play() is silent: that was a «playing» silence.
         if (t.getState() != AudioTrack.STATE_INITIALIZED) { t.release(); return false; }
         track = t;
         trackRate = rate;
@@ -678,6 +710,9 @@ public final class Motor {
     /**
      * Diezmado 2:1 con FIR de fase lineal de 127 coeficientes (ventana de Kaiser,
      * β = 10): banda pasante hasta el 0,45 de la nueva frecuencia, ≈ 100 dB de rechazo.
+     *
+     * 2:1 decimation with a 127-tap linear-phase FIR (Kaiser window, β = 10):
+     * passband up to 0.45 of the new rate, ≈ 100 dB rejection.
      */
     private static final class Decimator {
         private static final double[] H;
@@ -707,7 +742,7 @@ public final class Motor {
 
         void reset() { java.util.Arrays.fill(hl, 0); java.util.Arrays.fill(hr, 0); pos = 0; phase = 0; }
 
-        /** Diezma en el sitio; devuelve los cuadros nuevos. */
+        /** Diezma en el sitio; devuelve los cuadros nuevos. · Decimates in place; returns the new frames. */
         int process(double[] s, int n) {
             int o = 0;
             for (int i = 0; i < n; i++) {

@@ -11,10 +11,20 @@ package app.liquidy1.audio;
  * locales: Dalvik no integra llamadas pequeñas, y así la cadena entera cabe en
  * el MT6572 sin cortes. Vive en el hilo de salida; la configuración llega como
  * una instantánea ({@link Config}).
+ *
+ * Liquid engine sound chain, in Rockbox order: precut/ReplayGain → bass and
+ * treble → equalizer → less fatigue → perceptual bass → channels and width →
+ * balance → crossfeed → Haas surround → compressor → volume → safety limiter.
+ * All in double precision on interleaved stereo samples in [−1, 1].
+ *
+ * Processed in blocks and stage by stage, with coefficients in local variables:
+ * Dalvik does not inline small calls, which keeps the whole chain within the
+ * MT6572 without dropouts. Runs on the output thread; configuration arrives as a
+ * snapshot ({@link Config}).
  */
 final class Dsp {
 
-    /** Instantánea de los ajustes: se lee en el hilo principal y se pasa entera. */
+    /** Instantánea de los ajustes: se lee en el hilo principal y se pasa entera. · Snapshot of the settings: read on the main thread and passed whole. */
     static final class Config {
         int precut, autoHeadroom, bass, treble, bassCut, trebleCut, balance, channels, width;
         int xf, xfDirect, xfCross, xfHfAtt, xfHfCut;
@@ -25,7 +35,7 @@ final class Dsp {
         int pbe, pbePrecut, afr;
         int rg, rgPreamp, rgNoClip, ditherMode;
 
-        /** 0 = TPDF, 1 = TPDF con modelado de ruido, 2 = sin dither. */
+        /** 0 = TPDF, 1 = TPDF con modelado de ruido, 2 = sin dither. · 0 = TPDF, 1 = TPDF with noise shaping, 2 = no dither. */
         int dither() { return ditherMode; }
 
         static Config read() {
@@ -54,7 +64,7 @@ final class Dsp {
     private Config cfg;
     private int fs;
 
-    // Filtros en serie (tono, ecualizador, menos fatiga): coeficientes y estado planos.
+    // Filtros en serie (tono, ecualizador, menos fatiga): coeficientes y estado planos. · Serial filters (tone, equalizer, less fatigue): flat coefficient and state arrays.
     private static final int MAXST = 2 + Ajustes.BANDS + 2;
     private final double[] co = new double[MAXST * 5], st = new double[MAXST * 4];
     private int linCount;
@@ -62,37 +72,37 @@ final class Dsp {
     private final Biquad[] curve = new Biquad[MAXST];
     private double preGain = 1, basePre = 1, rgGain = 1;
 
-    // Graves perceptuales: tres filtros mono (paso bajo, paso alto, paso bajo).
+    // Graves perceptuales: tres filtros mono (paso bajo, paso alto, paso bajo). · Perceptual bass: three mono filters (low-pass, high-pass, low-pass).
     private final double[] pco = new double[15], pst = new double[6];
     private double pbeLevel;
 
-    // Canales y balance.
+    // Canales y balance. · Channels and balance.
     private double mLL = 1, mLR, mRL, mRR = 1, balL = 1, balR = 1;
     private boolean matrixOn;
 
-    // Crossfeed.
+    // Crossfeed. · Crossfeed.
     private boolean xfOn;
     private double xfDirect, xfCross;
     private final double[] xco = new double[5], xst = new double[4];
     private final double[] xfBufL = new double[64], xfBufR = new double[64];
     private int xfDelay, xfPos;
 
-    // Surround Haas.
+    // Surround Haas. · Haas surround.
     private boolean haasOn, haasSide;
     private final double[] hco = new double[10], hst = new double[4];
     private double[] haasBuf = new double[1];
     private int haasDelay, haasPos;
     private double haasGl, haasGr, haasMix;
 
-    // Compresor: ganancia calculada cada 16 muestras e interpolada.
+    // Compresor: ganancia calculada cada 16 muestras e interpolada. · Compressor: gain computed every 16 samples and interpolated.
     private boolean compOn, compSoft;
     private double compThr, compRatio, compMakeup, compAtt16, compRel16, compEnv, compGain = 1;
 
-    // Volumen de los fundidos, con rampa: sin chasquidos.
+    // Volumen de los fundidos, con rampa: sin chasquidos. · Fade volume, ramped: no clicks.
     private volatile double volumeTarget = 1;
     private double volume = 1;
 
-    // Limitador de seguridad a −0,3 dBFS: nunca un recorte duro.
+    // Limitador de seguridad a −0,3 dBFS: nunca un recorte duro. · Safety limiter at −0.3 dBFS: never a hard clip.
     private static final double LIMIT = 0.9660509;
     private double limEnv = 1, limRel;
     int limited;
@@ -107,7 +117,7 @@ final class Dsp {
 
     private void recomputePre() { preGain = basePre * rgGain; if (Math.abs(preGain - 1) < 1e-12) preGain = 1; }
 
-    /** Nada que hacer: el audio sale tal cual (bit a bit si la fuente es de 16 bits). */
+    /** Nada que hacer: el audio sale tal cual (bit a bit si la fuente es de 16 bits). · Nothing to do: audio goes out as-is (bit-exact if the source is 16-bit). */
     boolean neutral() {
         return cfg != null && linCount == 0 && preGain == 1 && pbeLevel == 0 && !matrixOn
                 && !xfOn && !haasOn && !compOn && volume == 1 && volumeTarget == 1;
@@ -117,7 +127,7 @@ final class Dsp {
         dst[at] = b.b0; dst[at + 1] = b.b1; dst[at + 2] = b.b2; dst[at + 3] = b.a1; dst[at + 4] = b.a2;
     }
 
-    /** Nueva configuración o nueva frecuencia de muestreo: recalcula coeficientes. */
+    /** Nueva configuración o nueva frecuencia de muestreo: recalcula coeficientes. · New configuration or sample rate: recomputes coefficients. */
     void configure(Config c, int sampleRate) {
         boolean newRate = sampleRate != fs;
         cfg = c;
@@ -128,7 +138,7 @@ final class Dsp {
             java.util.Arrays.fill(xst, 0); java.util.Arrays.fill(hst, 0);
         }
 
-        // Tono, ecualizador y menos fatiga: solo las etapas que hacen algo.
+        // Tono, ecualizador y menos fatiga: solo las etapas que hacen algo. · Tone, equalizer and less fatigue: only the stages that do something.
         int n = 0;
         if (c.bass != 0) curve[n++].lowShelf(f, c.bassCut, 0.707, c.bass / 10.0);
         if (c.treble != 0) curve[n++].highShelf(f, c.trebleCut, 0.707, c.treble / 10.0);
@@ -151,21 +161,21 @@ final class Dsp {
         }
         linCount = n;
 
-        // Canales: matriz 2 × 2 (como en Rockbox) y balance.
+        // Canales: matriz 2 × 2 (como en Rockbox) y balance. · Channels: 2 × 2 matrix (as in Rockbox) and balance.
         double w = c.width / 100.0;
         switch (c.channels) {
-            case 1: mLL = mLR = mRL = mRR = 0.5; break;                                     // mono
-            case 2: mLL = mRR = (1 + w) / 2; mLR = mRL = (1 - w) / 2; break;              // personalizado
-            case 3: mLL = 1; mLR = 0; mRL = 1; mRR = 0; break;                              // solo izquierdo
-            case 4: mLL = 0; mLR = 1; mRL = 0; mRR = 1; break;                              // solo derecho
-            case 5: mLL = 0.5; mLR = -0.5; mRL = -0.5; mRR = 0.5; break;                    // karaoke
+            case 1: mLL = mLR = mRL = mRR = 0.5; break;                                     // mono · mono
+            case 2: mLL = mRR = (1 + w) / 2; mLR = mRL = (1 - w) / 2; break;              // personalizado · custom
+            case 3: mLL = 1; mLR = 0; mRL = 1; mRR = 0; break;                              // solo izquierdo · left only
+            case 4: mLL = 0; mLR = 1; mRL = 0; mRR = 1; break;                              // solo derecho · right only
+            case 5: mLL = 0.5; mLR = -0.5; mRL = -0.5; mRR = 0.5; break;                    // karaoke · karaoke
             default: mLL = mRR = 1; mLR = mRL = 0;
         }
         balL = c.balance > 0 ? 1 - c.balance / 100.0 : 1;
         balR = c.balance < 0 ? 1 + c.balance / 100.0 : 1;
         matrixOn = !(mLL == 1 && mRR == 1 && mLR == 0 && mRL == 0 && balL == 1 && balR == 1);
 
-        // Graves perceptuales: armónicos de lo que hay por debajo de 120 Hz.
+        // Graves perceptuales: armónicos de lo que hay por debajo de 120 Hz. · Perceptual bass: harmonics of what is below 120 Hz.
         pbeLevel = c.pbe / 100.0;
         if (pbeLevel > 0) {
             calc.lowPass(f, 120, 0.707); put(pco, 0, calc);
@@ -173,11 +183,11 @@ final class Dsp {
             calc.lowPass(f, 600, 0.707); put(pco, 10, calc);
         }
 
-        // Crossfeed: el otro canal, retrasado 0,3 ms y con los agudos apagados.
+        // Crossfeed: el otro canal, retrasado 0,3 ms y con los agudos apagados. · Crossfeed: the other channel, delayed 0.3 ms and with treble rolled off.
         xfOn = c.xf > 0;
         if (xfOn) {
             double direct = c.xfDirect / 10.0, cross = c.xfCross / 10.0, att = c.xfHfAtt / 10.0, cut = c.xfHfCut;
-            // Meier: 650 Hz y 9,5 dB entre directo y cruzado; el directo baja 2,5 dB para que el centro conserve su nivel.
+            // Meier: 650 Hz y 9,5 dB entre directo y cruzado; el directo baja 2,5 dB para que el centro conserve su nivel. · Meier: 650 Hz and 9.5 dB between direct and cross; direct drops 2.5 dB so the center keeps its level.
             if (c.xf == 1) { direct = -2.5; cross = -12.0; att = -15.0; cut = 650; }
             xfDirect = Math.pow(10, direct / 20);
             xfCross = Math.pow(10, cross / 20);
@@ -186,7 +196,7 @@ final class Dsp {
             xfDelay = Math.max(1, Math.min(xfBufL.length - 1, (int) Math.round(fs * 0.0003)));
         }
 
-        // Surround Haas: una banda (F1–F2) retrasada que se suma a un lado y se resta del otro.
+        // Surround Haas: una banda (F1–F2) retrasada que se suma a un lado y se resta del otro. · Haas surround: a delayed band (F1–F2) added to one side and subtracted from the other.
         haasOn = c.haas > 0 && c.haasMix > 0;
         if (haasOn) {
             haasSide = c.haasSide == 1;
@@ -201,7 +211,7 @@ final class Dsp {
             haasGr = c.haasBal < 0 ? 1 + c.haasBal / 100.0 : 1;
         }
 
-        // Compresor (detector de pico enlazado en estéreo, en dB).
+        // Compresor (detector de pico enlazado en estéreo, en dB). · Compressor (stereo-linked peak detector, in dB).
         compOn = c.comp > 0;
         if (compOn) {
             compThr = -(c.comp - 1) * 3.0;
@@ -216,6 +226,9 @@ final class Dsp {
 
         // Margen automático: el pico de la curva de filtros más lo que suman el ancho
         // estéreo, el crossfeed y el Haas. Así el limitador casi nunca actúa.
+        //
+        // Auto headroom: the peak of the filter curve plus what stereo width,
+        // crossfeed and Haas add. That way the limiter almost never engages.
         double headroom = 0;
         if (c.autoHeadroom == 0) {
             if (n > 0) {
@@ -236,7 +249,7 @@ final class Dsp {
         recomputePre();
     }
 
-    /** Reducción (dB, ≤ 0) para un nivel de entrada en dB. */
+    /** Reducción (dB, ≤ 0) para un nivel de entrada en dB. · Reduction (dB, ≤ 0) for an input level in dB. */
     private double gainComputer(double inDb) {
         double over = inDb - compThr, knee = compSoft ? 6 : 0;
         if (knee > 0 && Math.abs(over) <= knee / 2) {
@@ -246,14 +259,14 @@ final class Dsp {
         return over > 0 ? over * (1 / compRatio - 1) : 0;
     }
 
-    /** Procesa n cuadros estéreo intercalados, en el sitio. */
+    /** Procesa n cuadros estéreo intercalados, en el sitio. · Processes n interleaved stereo frames in place. */
     void process(double[] s, int n) {
         final int m = n * 2;
 
         final double pre = preGain;
         if (pre != 1) for (int j = 0; j < m; j++) s[j] *= pre;
 
-        // Filtros en serie, uno por pasada.
+        // Filtros en serie, uno por pasada. · Serial filters, one pass each.
         for (int k = 0; k < linCount; k++) {
             final int c5 = k * 5, s4 = k * 4;
             final double b0 = co[c5], b1 = co[c5 + 1], b2 = co[c5 + 2], a1 = co[c5 + 3], a2 = co[c5 + 4];
@@ -287,7 +300,7 @@ final class Dsp {
         if (haasOn) haas(s, m);
         if (compOn) compress(s, n);
 
-        // Volumen (rampa de 5 ms) y limitador de seguridad.
+        // Volumen (rampa de 5 ms) y limitador de seguridad. · Volume (5 ms ramp) and safety limiter.
         final double vt = volumeTarget, vk = 1 - Math.exp(-1.0 / (fs * 0.005)), rel = limRel;
         double vol = volume, env = limEnv;
         int lim = 0;
@@ -315,7 +328,7 @@ final class Dsp {
         for (int j = 0; j < m; j += 2) {
             double x = (s[j] + s[j + 1]) * 0.5;
             double lo = a0 * x + x1; x1 = a1 * x - a3 * lo + x2; x2 = a2 * x - a4 * lo;
-            // Saturación suave (aproximación racional de tanh) sin el fundamental: solo armónicos.
+            // Saturación suave (aproximación racional de tanh) sin el fundamental: solo armónicos. · Soft saturation (rational tanh approximation) without the fundamental: harmonics only.
             double u = 3 * lo;
             if (u > 3) u = 3; else if (u < -3) u = -3;
             double h = u * (27 + u * u) / (27 + 9 * u * u) / 3 - lo;
@@ -389,7 +402,7 @@ final class Dsp {
             double want = gainComputer(inDb);
             env = want < env ? att * env + (1 - att) * want : rel * env + (1 - rel) * want;
             double g1 = Math.pow(10, env / 20) * mk;
-            // Rampa lineal de una ganancia a la otra dentro del tramo: sin escalones.
+            // Rampa lineal de una ganancia a la otra dentro del tramo: sin escalones. · Linear ramp from one gain to the other within the chunk: no steps.
             double step = (g1 - g0) / (end - i), g = g0;
             for (int j = i * 2; j < end * 2; j += 2) {
                 g += step;

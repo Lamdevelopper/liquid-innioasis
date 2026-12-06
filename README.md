@@ -66,6 +66,15 @@ Gestures and screens:
 - Lock buttons, in the ⋯ menu, makes every button do nothing until you hold ↩. Holding the center still turns the screen off.
 - With the screen off, ⏮ ⏭ ⏯ and volume still work.
 
+## Your own wallpapers
+
+1. Connect the Y1 to your computer and open its card.
+2. Create the folder `Liquid/Wallpapers` (it may already exist).
+3. Copy your images there as PNG or JPG. Any size works: Liquid crops them to 4:3 from the center and scales them to the 480 × 360 screen.
+4. On the Y1, go to Settings → Display → Wallpaper. Your images appear at the end of the list, named after their file, with a preview. Press the center to use one.
+
+The glass and text adapt to each image on their own. To remove a wallpaper, delete its file.
+
 ## Install
 
 Liquid Y1 will be listed in [Updater CE](https://github.com/y1-community/updater-ce-neo) as a clean install. The listing is not live yet.

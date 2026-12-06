@@ -21,11 +21,30 @@ import android.graphics.Bitmap;
  * luz, refleja en el lado opuesto y casi desaparece en los costados.
  * Lee de una copia del fondo (src) y escribe en dst: las piezas no se
  * refractan entre sí salvo que se horneen en orden.
+ *
+ * Liquid glass baked pixel by pixel, for pieces that do not move (Control
+ * Center). Computed once on a separate thread and then each frame is a single
+ * drawBitmap. For each pixel of the shape (rounded rectangle, its signed
+ * distance to the edge):
+ *   · bevel refraction: near the edge you see what is a little beyond, bent
+ *     inward (quadratic profile, like a curved edge);
+ *   · dispersion: red and blue deviate slightly differently, only on the bevel;
+ *   · body tint (dark for panels, white for buttons);
+ *   · specular light depending on where the edge faces (light from top left)
+ *     and a dimmer reflection on the opposite side;
+ *   · antialias border with the distance coverage.
+ * Like Apple's Liquid Glass material (and not clear plastic): what is behind
+ * arrives blurred (look), with a bit more color (vibrancy); the dark tint grows
+ * over light backgrounds so text can be read; and the edge is not a uniform
+ * stroke all around: it shines where the edge faces the light, reflects on the
+ * opposite side and almost disappears on the sides.
+ * Reads from a copy of the background (src) and writes to dst: pieces do not
+ * refract each other unless baked in order.
  */
 public final class GlassBake {
     private GlassBake() {}
 
-    // Luz de arriba y algo a la izquierda (normalizada).
+    // Luz de arriba y algo a la izquierda (normalizada). · Light from above and slightly left (normalized).
     private static final float LX = -0.36f, LY = -0.93f;
 
     /**
@@ -33,6 +52,11 @@ public final class GlassBake {
      * @param bend    desplazamiento máximo en el canto (px)
      * @param tint    color ARGB que se mezcla en el cuerpo (su alfa es la mezcla)
      * @param spec    fuerza de la luz del canto (0…1)
+     *
+     * @param bevel   bevel width in px
+     * @param bend    maximum displacement at the edge (px)
+     * @param tint    ARGB color blended into the body (its alpha is the blend)
+     * @param spec    edge light strength (0…1)
      */
     public static void glass(int[] src, int[] dst, int stride, int height,
                              float x, float y, float w, float h, float r,
@@ -43,6 +67,9 @@ public final class GlassBake {
     /**
      * alphaOut: la pieza va en un bitmap propio con lo de fuera transparente
      * (hojas emergentes): el borde antialias va al alfa en vez de mezclarse.
+     *
+     * alphaOut: the piece goes into its own bitmap with the outside transparent
+     * (pop-up sheets): the antialias border goes to alpha instead of blending.
      */
     public static void glass(int[] src, int[] dst, int stride, int height,
                              float x, float y, float w, float h, float r,
@@ -50,7 +77,7 @@ public final class GlassBake {
         glass(src, src, dst, stride, height, x, y, w, h, r, bevel, bend, tint, spec, alphaOut);
     }
 
-    /** Desenfoque «regular» del material: copia de src con tres pasadas de caja de radio r. */
+    /** Desenfoque «regular» del material: copia de src con tres pasadas de caja de radio r. · «Regular» material blur: copy of src with three box passes of radius r. */
     public static int[] frosted(int[] src, int w, int h, int r) {
         int[] p = src.clone();
         for (int k = 0; k < 3; k++) boxBlur(p, w, h, r);
@@ -60,6 +87,9 @@ public final class GlassBake {
     /**
      * look: lo que se ve a través del vidrio (src desenfocado para el material
      * esmerilado; el mismo src para vidrio transparente). src solo da el borde.
+     *
+     * look: what is seen through the glass (src blurred for frosted material; src
+     * itself for clear glass). src only provides the edge.
      */
     public static void glass(int[] src, int[] look, int[] dst, int stride, int height,
                              float x, float y, float w, float h, float r,
@@ -77,7 +107,7 @@ public final class GlassBake {
             for (int px = x0; px <= x1; px++) {
                 float dx = px + 0.5f - cx;
                 float qx = Math.abs(dx) - hx;
-                // Distancia con signo al rectángulo redondeado y normal hacia fuera.
+                // Distancia con signo al rectángulo redondeado y normal hacia fuera. · Signed distance to the rounded rectangle and outward normal.
                 float mx = Math.max(qx, 0f), my = Math.max(qy, 0f);
                 float outer = (float) Math.sqrt(mx * mx + my * my);
                 float sd = outer + Math.min(Math.max(qx, qy), 0f) - r;
@@ -88,30 +118,33 @@ public final class GlassBake {
                 else { nx = 0f; ny = 1f; }
                 if (dx < 0) nx = -nx;
                 if (dy < 0) ny = -ny;
-                float depth = -sd;                                  // > 0 dentro
+                float depth = -sd;                                  // > 0 dentro · > 0 inside
                 float t = Math.max(0f, Math.min(1f, depth / bevel));
-                float edge = (1f - t) * (1f - t);                   // 1 en el canto, 0 dentro
+                float edge = (1f - t) * (1f - t);                   // 1 en el canto, 0 dentro · 1 at the edge, 0 inside
                 float d = bend * edge;
                 int i = py * stride + px;
                 int base = look[i];
                 int R, G, B;
                 if (d > 0.05f) {
-                    // Se ve lo de un poco más allá del canto; rojo y azul, algo distinto.
+                    // Se ve lo de un poco más allá del canto; rojo y azul, algo distinto. · You see a little beyond the edge; red and blue, slightly different.
                     G = (sample(look, stride, height, px + nx * d, py + ny * d) >> 8) & 0xff;
                     R = (sample(look, stride, height, px + nx * d * 1.12f, py + ny * d * 1.12f) >> 16) & 0xff;
                     B = sample(look, stride, height, px + nx * d * 0.88f, py + ny * d * 0.88f) & 0xff;
                 } else {
                     R = (base >> 16) & 0xff; G = (base >> 8) & 0xff; B = base & 0xff;
                 }
-                // Vibrancia: el color de detrás, un 25 % más saturado.
+                // Vibrancia: el color de detrás, un 25 % más saturado. · Vibrancy: the color behind, 25% more saturated.
                 int lum = (R * 54 + G * 183 + B * 19) >> 8;
                 R = lum + (R - lum) * 5 / 4; G = lum + (G - lum) * 5 / 4; B = lum + (B - lum) * 5 / 4;
-                // Cuerpo; el tinte oscuro se adapta: más denso cuanto más claro es lo de detrás.
+                // Cuerpo; el tinte oscuro se adapta: más denso cuanto más claro es lo de detrás. · Body; the dark tint adapts: denser the lighter what is behind.
                 float k = tk;
                 if (darkTint && lum > 140) k = Math.min(0.9f, tk + (lum - 140) / 255f * 0.85f);
                 R += (int) ((tr - R) * k); G += (int) ((tg - G) * k); B += (int) ((tb - B) * k);
                 // Luz del canto: brilla donde mira a la luz, refleja en el lado opuesto y
                 // casi se apaga en los costados (un trazo uniforme parecería plástico).
+                //
+                // Edge light: it shines where it faces the light, reflects on the opposite side
+                // and almost goes out on the sides (a uniform stroke would look like plastic).
                 float facing = nx * LX + ny * LY;
                 float toL = Math.max(0f, facing), away = Math.max(0f, -facing);
                 float lit = (toL * toL * 0.70f + away * away * 0.30f) * edge * edge;
@@ -120,7 +153,7 @@ public final class GlassBake {
                 R += (int) ((255 - R) * Math.min(1f, lit));
                 G += (int) ((255 - G) * Math.min(1f, lit));
                 B += (int) ((255 - B) * Math.min(1f, lit));
-                // Borde antialias.
+                // Borde antialias. · Antialias border.
                 float cov = Math.max(0f, Math.min(1f, 0.5f - sd));
                 if (alphaOut) {
                     dst[i] = Math.round(cov * 255) << 24 | clamp(R) << 16 | clamp(G) << 8 | clamp(B);
@@ -139,7 +172,7 @@ public final class GlassBake {
 
     private static int clamp(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
-    /** Muestra bilineal (con el borde de la imagen repetido). */
+    /** Muestra bilineal (con el borde de la imagen repetido). · Bilinear sample (with the image edge repeated). */
     private static int sample(int[] p, int stride, int height, float fx, float fy) {
         fx = Math.max(0f, Math.min(stride - 1.001f, fx));
         fy = Math.max(0f, Math.min(height - 1.001f, fy));
@@ -156,7 +189,7 @@ public final class GlassBake {
         return out;
     }
 
-    /** Desenfoque de caja de radio r, horizontal y luego vertical (en el sitio). */
+    /** Desenfoque de caja de radio r, horizontal y luego vertical (en el sitio). · Box blur of radius r, horizontal then vertical (in place). */
     public static void boxBlur(int[] p, int w, int h, int r) {
         int[] tmp = new int[Math.max(w, h)];
         for (int pass = 0; pass < 2; pass++) {
@@ -182,7 +215,7 @@ public final class GlassBake {
 
     private static int idx(int pass, int line, int i, int w) { return pass == 0 ? line * w + i : i * w + line; }
 
-    /** Margen alrededor de una hoja horneada (sombra). */
+    /** Margen alrededor de una hoja horneada (sombra). · Margin around a baked sheet (shadow). */
     public static final int SHEET_PAD = 16;
 
     /**
@@ -192,6 +225,13 @@ public final class GlassBake {
      * material de Apple: lo de detrás llega desenfocado. El bisel lo refracta,
      * el cuerpo lo tiñe y el canto lleva la luz. Fuera, transparente con sombra.
      * El bitmap empieza en (x − SHEET_PAD, y − SHEET_PAD).
+     *
+     * Glass pop-up sheet (equalizer, brightness): below there is the dimmed
+     * screen, unknown when baking; the wallpaper is used, very blurred and
+     * darkened like the dim. That is what an Apple material does: what is behind
+     * arrives blurred. The bevel refracts it, the body tints it and the edge
+     * carries the light. Outside, transparent with a shadow. The bitmap starts at
+     * (x − SHEET_PAD, y − SHEET_PAD).
      */
     public static Bitmap sheet(float x, float y, int w, int h, float r, int tint, float dim) {
         int P = SHEET_PAD, bw = w + 2 * P, bh = h + 2 * P;
@@ -203,7 +243,7 @@ public final class GlassBake {
         int[] src = pixels(b), dst = new int[src.length];
         glass(src, src, dst, bw, bh, P, P, w, h, r, 18, 11, tint, 1f, true);
         b.setPixels(dst, 0, bw, 0, 0, bw, bh);
-        // Sombra de elevación por debajo de la hoja.
+        // Sombra de elevación por debajo de la hoja. · Elevation shadow under the sheet.
         android.graphics.Paint sp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         sp.setColor(0x66000000);
         sp.setMaskFilter(new android.graphics.BlurMaskFilter(10, android.graphics.BlurMaskFilter.Blur.NORMAL));
@@ -212,7 +252,7 @@ public final class GlassBake {
         return b;
     }
 
-    // --- Hojas horneadas a demanda (menú ⋯, volumen) ------------------------------
+    // --- Hojas horneadas a demanda (menú ⋯, volumen) · Baked sheets on demand (⋯ menu, volume) --
     private static final android.util.LruCache<String, Bitmap> sheets = new android.util.LruCache<String, Bitmap>(6 * 1024 * 1024) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getRowBytes() * b.getHeight(); }
     };
@@ -224,6 +264,10 @@ public final class GlassBake {
      * Hoja de w × h ya horneada, o null mientras se hornea (en un hilo aparte;
      * al terminar se redibuja `v`). Se hornea con el fondo en (x, y): como lo
      * de detrás llega muy difuminado, sirve aunque luego se dibuje en otra y.
+     *
+     * w × h sheet already baked, or null while baking (on a separate thread; when
+     * done, `v` is redrawn). Baked with the background at (x, y): since what is
+     * behind arrives very blurred, it works even if drawn at another y later.
      */
     public static Bitmap sheetAsync(final float x, final float y, final int w, final int h, final float r,
                                     final int tint, final float dim, final android.view.View v) {
@@ -250,7 +294,7 @@ public final class GlassBake {
         return null;
     }
 
-    /** Copia de los píxeles de un bitmap. */
+    /** Copia de los píxeles de un bitmap. · Copy of a bitmap's pixels. */
     public static int[] pixels(Bitmap b) {
         int[] p = new int[b.getWidth() * b.getHeight()];
         b.getPixels(p, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());

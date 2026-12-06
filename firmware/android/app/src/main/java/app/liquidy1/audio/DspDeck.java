@@ -15,6 +15,10 @@ import java.nio.ShortBuffer;
  * es lo que da el FLAC de Android 4.2) hasta muestras de 16 bits. El sonido lo
  * saca {@link Motor}; aquí solo se decodifica, siempre desde el hilo del motor
  * una vez preparada.
+ *
+ * A Liquid engine track: MediaExtractor + MediaCodec (or raw PCM, which is what
+ * the Android 4.2 FLAC decoder gives) down to 16-bit samples. {@link Motor} plays
+ * the sound; this class only decodes, always from the engine thread once prepared.
  */
 public final class DspDeck implements Deck {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -23,13 +27,13 @@ public final class DspDeck implements Deck {
     String path;
     volatile boolean prepared, released, playing, failed;
     volatile DspDeck next;
-    /** Posición pedida (ms) que el motor aún no aplicó; −1 = ninguna. */
+    /** Posición pedida (ms) que el motor aún no aplicó; −1 = ninguna. · Requested position (ms) the engine has not applied yet; −1 = none. */
     volatile int seekReq = -1;
     float volume = 1;
 
     int rate, channels;
     long durationUs;
-    /** ReplayGain: pista, álbum, pico de pista, pico de álbum (NaN si no hay). */
+    /** ReplayGain: pista, álbum, pico de pista, pico de álbum (NaN si no hay). · ReplayGain: track, album, track peak, album peak (NaN if missing). */
     double[] rg;
 
     private MediaExtractor ex;
@@ -37,7 +41,7 @@ public final class DspDeck implements Deck {
     private ByteBuffer[] inBufs, outBufs;
     private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
     private boolean inputDone, outputDone;
-    /** Tras un salto: se descarta lo anterior a este instante (salto exacto a la muestra). */
+    /** Tras un salto: se descarta lo anterior a este instante (salto exacto a la muestra). · After a seek: everything before this instant is discarded (exact sample seek). */
     private long discardUntilUs = -1;
     private ByteBuffer raw;
 
@@ -63,7 +67,7 @@ public final class DspDeck implements Deck {
         t.start();
     }
 
-    /** Solo para medir el volumen (Nivel): sin registro ni etiquetas. */
+    /** Solo para medir el volumen (Nivel): sin registro ni etiquetas. · Only for volume measurement (Nivel): no log, no tags. */
     private boolean medir;
 
     boolean abrirParaMedir(String p) {
@@ -101,7 +105,7 @@ public final class DspDeck implements Deck {
         if (medir) return;
         long t0 = android.os.SystemClock.uptimeMillis();
         rg = ReplayGain.read(path);
-        // Sin etiquetas: la sonoridad medida en el propio Y1 (Nivel), llevada a −18 LUFS.
+        // Sin etiquetas: la sonoridad medida en el propio Y1 (Nivel), llevada a −18 LUFS. · Without tags: loudness measured on the Y1 itself (Nivel), mapped to −18 LUFS.
         if (Double.isNaN(rg[0])) {
             double[] m = Nivel.pista(path);
             if (!Double.isNaN(m[0])) { rg[0] = Nivel.REF - m[0]; rg[2] = m[1]; }
@@ -126,8 +130,8 @@ public final class DspDeck implements Deck {
         post(new Runnable() { @Override public void run() { if (!released) cb.onError(DspDeck.this); } });
     }
 
-    // --- Desde el hilo del motor ---------------------------------------------------------
-    /** Aplica un salto pendiente. */
+    // --- Desde el hilo del motor · From the engine thread ---------------------------------
+    /** Aplica un salto pendiente. · Applies a pending seek. */
     void applySeek(int ms) {
         long us = ms * 1000L;
         ex.seekTo(us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
@@ -137,15 +141,22 @@ public final class DspDeck implements Deck {
     }
 
     /**
-     * Lee hasta max cuadros estéreo de 16 bits en out (intercalados). Devuelve los
-     * cuadros leídos, 0 si aún no hay nada y −1 al terminar la pista. Mono se
-     * duplica; más de dos canales se queda con los dos primeros.
-     */
+ * Lee hasta max cuadros estéreo de 16 bits en out (intercalados). Devuelve los
+ * cuadros leídos, 0 si aún no hay nada y −1 al terminar la pista. Mono se
+ * duplica; más de dos canales se queda con los dos primeros.
+ *
+ * Reads up to max interleaved 16-bit stereo frames into out. Returns the frames
+ * read, 0 if nothing is ready yet, and −1 at the end of the track. Mono is
+ * duplicated; more than two channels keeps the first two.
+ */
     int read(short[] out, int max) {
         if (codec == null) return readRaw(out, max);
         if (outputDone) return -1;
         // Se llenan todos los búferes de entrada libres (no uno por llamada): con MP3, uno
         // por llamada y 5 ms de espera daba solo ~3,7× tiempo real.
+        //
+        // All free input buffers are filled (not one per call): with MP3, one per call
+        // and a 5 ms wait gave only ~3.7× real time.
         for (int k = 0; k < 8 && !inputDone; k++) {
             int ii = codec.dequeueInputBuffer(k == 0 ? 2000 : 0);
             if (ii < 0) break;
@@ -190,7 +201,7 @@ public final class DspDeck implements Deck {
         return copy(raw.slice().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(), t, out, max);
     }
 
-    /** Pasa un bloque PCM a estéreo; descarta lo anterior a un salto. */
+    /** Pasa un bloque PCM a estéreo; descarta lo anterior a un salto. · Converts a PCM block to stereo; drops anything before a seek. */
     private int copy(ShortBuffer sb, long ptsUs, short[] out, int max) {
         int ch = Math.max(1, channels);
         int frames = sb.remaining() / ch;
@@ -223,7 +234,7 @@ public final class DspDeck implements Deck {
         ex = null;
     }
 
-    // --- Deck ------------------------------------------------------------------------
+    // --- Deck · Deck --------------------------------------------------------------------
     @Override public void start() { Motor.get().play(this); }
 
     @Override public void pause() { Motor.get().pause(this); }

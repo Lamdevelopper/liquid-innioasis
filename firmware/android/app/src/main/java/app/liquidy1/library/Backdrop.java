@@ -27,6 +27,11 @@ import java.util.concurrent.Executors;
  * tamaño exacto de la pantalla (480 × 360). Se calcula una vez por álbum en
  * un hilo aparte; en onDraw solo queda un drawBitmap. Solo para Now Playing:
  * el resto de fondos no se desenfoca (en el Y1 se ve borroso).
+ *
+ * Now Playing background: the album cover, blurred and darkened, at the exact
+ * screen size (480 × 360). Computed once per album on a separate thread; in
+ * onDraw only a drawBitmap remains. For Now Playing only: the other backgrounds
+ * are not blurred (on the Y1 it looks blurry).
  */
 public final class Backdrop {
     private Backdrop() {}
@@ -34,7 +39,7 @@ public final class Backdrop {
     private static final int W = 480, H = 360;
     private static Context app;
 
-    private static final LruCache<Long, Bitmap> cache = new LruCache<>(2);   // actual y anterior
+    private static final LruCache<Long, Bitmap> cache = new LruCache<>(2);   // actual y anterior · current and previous
     private static final HashSet<Long> missing = new HashSet<>();
     private static final HashSet<Long> pending = new HashSet<>();
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -42,7 +47,7 @@ public final class Backdrop {
 
     public static void init(Context c) { app = c.getApplicationContext(); }
 
-    /** Devuelve el fondo si ya está listo; si no, lo pide y redibuja `who` al llegar. */
+    /** Devuelve el fondo si ya está listo; si no, lo pide y redibuja `who` al llegar. · Returns the background if it is ready; otherwise requests it and redraws `who` when it arrives. */
     public static Bitmap get(final Library.Album a, final View who) {
         if (a == null) return null;
         final long key = a.id;
@@ -67,7 +72,7 @@ public final class Backdrop {
         return null;
     }
 
-    /** true si el álbum no tiene portada (o no hay álbum): se usa el degradado. */
+    /** true si el álbum no tiene portada (o no hay álbum): se usa el degradado. · true if the album has no cover (or there is no album): the gradient is used. */
     public static boolean isMissing(Library.Album a) {
         return a == null || missing.contains(a.id);
     }
@@ -75,7 +80,7 @@ public final class Backdrop {
     private static Bitmap build(Library.Album a) {
         Bitmap src = source(a);
         if (src == null) return null;
-        // Recorte centrado a 4:3 y reducción a 120 × 90.
+        // Recorte centrado a 4:3 y reducción a 120 × 90. · Center crop to 4:3 and downscale to 120 × 90.
         int sw = src.getWidth(), sh = src.getHeight();
         int cw = sw, ch = sw * 3 / 4;
         if (ch > sh) { ch = sh; cw = sh * 4 / 3; }
@@ -84,6 +89,10 @@ public final class Backdrop {
         // ScriptIntrinsicBlur repite el píxel del borde: un filo de la portada
         // podía volverse una banda bajo la barra de estado. Se desenfoca con un
         // margen en espejo y luego se recorta el centro.
+        //
+        // ScriptIntrinsicBlur repeats the edge pixel: a cover edge could turn into a
+        // band under the status bar. It is blurred with a mirrored margin and then the
+        // center is cropped.
         Bitmap padded = mirrorPad(small, PAD);
         Bitmap blurred;
         try {
@@ -92,8 +101,8 @@ public final class Backdrop {
                 ScriptIntrinsicBlur blur = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs));
                 Allocation in = Allocation.createFromBitmap(rs, padded), out = Allocation.createTyped(rs, in.getType());
                 blur.setRadius(12f); blur.setInput(in); blur.forEach(out);
-                blur.setInput(out); blur.forEach(in); in.copyTo(padded);   // segunda pasada
-                // Liberar antes de rs.destroy() (si no, rsAssert en rsType/rsElement).
+                blur.setInput(out); blur.forEach(in); in.copyTo(padded);   // segunda pasada · second pass
+                // Liberar antes de rs.destroy() (si no, rsAssert en rsType/rsElement). · Free before rs.destroy() (otherwise, rsAssert in rsType/rsElement).
                 in.destroy(); out.destroy(); blur.destroy();
             } finally {
                 rs.destroy();
@@ -102,12 +111,15 @@ public final class Backdrop {
         } catch (RuntimeException e) {
             // Plan B sin RenderScript: tres pasadas de caja (≈ gaussiana). Antes se
             // reducía a 24 × 18 y se ampliaba ×20, y el bilineal dejaba bandas.
+            //
+            // Plan B without RenderScript: three box passes (≈ Gaussian). It used to
+            // downscale to 24 × 18 and upscale ×20, and bilinear left bands.
             boxBlur(padded, 7, 3);
             blurred = Bitmap.createBitmap(padded, PAD, PAD, small.getWidth(), small.getHeight());
         }
         Bitmap full = Bitmap.createScaledBitmap(blurred, W, H, true);
         if (!full.isMutable()) full = full.copy(Bitmap.Config.ARGB_8888, true);
-        // Oscurecido horneado: 50 % en toda la pantalla y degradado abajo para la barra y el pie.
+        // Oscurecido horneado: 50 % en toda la pantalla y degradado abajo para la barra y el pie. · Baked darkening: 50% over the whole screen and a gradient at the bottom for the bar and footer.
         Canvas c = new Canvas(full);
         c.drawColor(0x80000000);
         Paint p = new Paint();
@@ -116,10 +128,10 @@ public final class Backdrop {
         return full;
     }
 
-    /** Margen del espejo: dos radios de desenfoque (12 px × 2 pasadas). */
+    /** Margen del espejo: dos radios de desenfoque (12 px × 2 pasadas). · Mirror margin: two blur radii (12 px × 2 passes). */
     private static final int PAD = 24;
 
-    /** Copia `b` con un margen de `pad` px que refleja sus bordes (y esquinas). */
+    /** Copia `b` con un margen de `pad` px que refleja sus bordes (y esquinas). · Copies `b` with a `pad` px margin that mirrors its edges (and corners). */
     private static Bitmap mirrorPad(Bitmap b, int pad) {
         int w = b.getWidth(), h = b.getHeight();
         Bitmap out = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888);
@@ -127,7 +139,7 @@ public final class Backdrop {
         for (int sx = -1; sx <= 1; sx++) {
             for (int sy = -1; sy <= 1; sy++) {
                 c.save();
-                // Centro en (pad, pad); los vecinos, reflejados respecto al borde común.
+                // Centro en (pad, pad); los vecinos, reflejados respecto al borde común. · Center at (pad, pad); neighbors mirrored about the shared edge.
                 c.translate(pad + sx * w, pad + sy * h);
                 if (sx != 0) { c.translate(w, 0); c.scale(-1, 1); }
                 if (sy != 0) { c.translate(0, h); c.scale(1, -1); }
@@ -138,14 +150,14 @@ public final class Backdrop {
         return out;
     }
 
-    /** Desenfoque de caja de radio `r`, `passes` veces en horizontal y en vertical (sobre `b`, mutable). */
+    /** Desenfoque de caja de radio `r`, `passes` veces en horizontal y en vertical (sobre `b`, mutable). · Box blur of radius `r`, `passes` times horizontally and vertically (on `b`, mutable). */
     private static void boxBlur(Bitmap b, int r, int passes) {
         int w = b.getWidth(), h = b.getHeight();
         int[] px = new int[w * h], tmp = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
         for (int p = 0; p < passes; p++) {
-            boxPass(px, tmp, w, h, r, 1, w);     // filas
-            boxPass(tmp, px, h, w, r, w, 1);     // columnas
+            boxPass(px, tmp, w, h, r, 1, w);     // filas · rows
+            boxPass(tmp, px, h, w, r, w, 1);     // columnas · columns
         }
         b.setPixels(px, 0, w, 0, 0, w, h);
     }
@@ -153,6 +165,9 @@ public final class Backdrop {
     /**
      * Una pasada de caja a lo largo de `len` píxeles separados `step`, en `lines`
      * líneas separadas `lineStep`. El borde se repite (el margen en espejo ya lo cubre).
+     *
+     * One box pass along `len` pixels spaced `step`, over `lines` lines spaced
+     * `lineStep`. The edge is repeated (the mirror margin already covers it).
      */
     private static void boxPass(int[] in, int[] out, int len, int lines, int r, int step, int lineStep) {
         int n = 2 * r + 1;
@@ -175,7 +190,7 @@ public final class Backdrop {
         }
     }
 
-    /** Portada fuente (como ArtCache.decode): archivo de carátula → incrustada → folder/cover. */
+    /** Portada fuente (como ArtCache.decode): archivo de carátula → incrustada → folder/cover. · Source cover (like ArtCache.decode): art file → embedded → folder/cover. */
     private static Bitmap source(Library.Album a) {
         Bitmap src = null;
         if (a.artPath != null && new File(a.artPath).exists()) src = sample(a.artPath, null);

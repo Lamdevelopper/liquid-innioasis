@@ -19,10 +19,15 @@ import java.util.zip.ZipFile;
  * por capítulo, pasado a texto con estilos por Html.fromHtml (negritas,
  * cursivas, títulos). Las imágenes se omiten. Los títulos del índice salen del
  * NCX (EPUB 2) o del nav (EPUB 3).
+ *
+ * EPUB 2 and 3: container.xml → OPF (manifest and reading order) → one XHTML per
+ * chapter, turned into text with styles by Html.fromHtml (bold, italic,
+ * headings). Images are skipped. Index titles come from the NCX (EPUB 2) or the
+ * nav (EPUB 3).
  */
 final class Epub extends Book {
     private final ZipFile zip;
-    private final List<String> spine = new ArrayList<>();      // rutas dentro del zip
+    private final List<String> spine = new ArrayList<>();      // rutas dentro del zip · paths inside the zip
     private final HashMap<String, String> titles = new HashMap<>();
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.DOTALL;
@@ -57,7 +62,7 @@ final class Epub extends Book {
         m = Pattern.compile("<itemref\\b[^>]*>", FLAGS).matcher(opf);
         while (m.find()) {
             String tag = m.group();
-            if ("no".equals(attr(tag, "linear")) && !spine.isEmpty()) continue;   // notas al margen fuera del flujo
+            if ("no".equals(attr(tag, "linear")) && !spine.isEmpty()) continue;   // notas al margen fuera del flujo · side notes outside the flow
             String h = hrefById.get(attr(tag, "idref"));
             if (h != null && zip.getEntry(h) != null) spine.add(h);
         }
@@ -101,13 +106,13 @@ final class Epub extends Book {
 
     @Override public CharSequence load(int i) throws Exception {
         String html = read(spine.get(i));
-        // Lo que Html.fromHtml dejaría como texto (CSS, scripts) y las imágenes (saldrían como cajas).
+        // Lo que Html.fromHtml dejaría como texto (CSS, scripts) y las imágenes (saldrían como cajas). · What Html.fromHtml would leave as text (CSS, scripts) and images (they would show as boxes).
         html = html.replaceAll("(?is)<head\\b.*?</head>", "")
                 .replaceAll("(?is)<(style|script|svg)\\b.*?</\\1>", "")
                 .replaceAll("(?is)<(img|image)\\b[^>]*>", "");
         html = fixText(html);
         SpannableStringBuilder b = new SpannableStringBuilder(Html.fromHtml(html));
-        // Sin tres o más saltos seguidos ni espacios al principio.
+        // Sin tres o más saltos seguidos ni espacios al principio. · No three or more consecutive line breaks, no leading spaces.
         for (int k = b.length() - 1; k >= 2; k--) {
             if (b.charAt(k) == '\n' && b.charAt(k - 1) == '\n' && b.charAt(k - 2) == '\n') b.delete(k, k + 1);
         }
@@ -126,6 +131,9 @@ final class Epub extends Book {
     /**
      * Ligaduras (la fuente del Y1 no las trae: salían como cajas) y acentos sueltos
      * de los EPUB convertidos desde LaTeX o PDF («Introducci´on» → «Introducción»).
+     *
+     * Ligatures (the Y1 font lacks them: they showed as boxes) and loose accents
+     * from EPUBs converted from LaTeX or PDF («Introducci´on» → «Introducción»).
      */
     static String fixText(String s) {
         s = s.replace("ﬀ", "ff").replace("ﬁ", "fi").replace("ﬂ", "fl").replace("ﬃ", "ffi")
@@ -140,7 +148,7 @@ final class Epub extends Book {
             String mark = acc.startsWith("´") || acc.contains("180") || acc.contains("acute") ? "́"
                     : acc.startsWith("`") || acc.contains("96") ? "̀"
                     : acc.startsWith("¨") || acc.contains("168") || acc.contains("uml") ? "̈" : "̃";
-            // La virgulilla solo sobre la n (en el resto puede ser texto de verdad).
+            // La virgulilla solo sobre la n (en el resto puede ser texto de verdad). · The tilde only over n (elsewhere it may be real text).
             if (mark.equals("̃") && !ch.equalsIgnoreCase("n")) { m.appendReplacement(b, Matcher.quoteReplacement(m.group())); continue; }
             String composed = java.text.Normalizer.normalize(ch + mark, java.text.Normalizer.Form.NFC);
             m.appendReplacement(b, Matcher.quoteReplacement(composed));
@@ -149,7 +157,7 @@ final class Epub extends Book {
         return b.toString();
     }
 
-    // --- Utilidades -------------------------------------------------------------------
+    // --- Utilidades · Utilities ---------------------------------------------------------
     private String read(String name) throws Exception {
         ZipEntry e = zip.getEntry(name);
         if (e == null) throw new IllegalStateException("falta " + name);
@@ -180,7 +188,7 @@ final class Epub extends Book {
 
     private static String dir(String p) { return p.contains("/") ? p.substring(0, p.lastIndexOf('/') + 1) : ""; }
 
-    /** href relativo al OPF (con «../» y %20) a ruta dentro del zip. */
+    /** href relativo al OPF (con «../» y %20) a ruta dentro del zip. · OPF-relative href (with «../» and %20) to a path inside the zip. */
     private static String resolve(String base, String href) {
         try { href = URLDecoder.decode(href.replace("+", "%2B"), "UTF-8"); } catch (Exception ignored) {}
         int hash = href.indexOf('#');

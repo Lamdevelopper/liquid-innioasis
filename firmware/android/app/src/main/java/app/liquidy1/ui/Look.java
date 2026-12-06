@@ -28,6 +28,11 @@ import app.liquidy1.Prefs;
  * 480 × 360 (mdpi): el panel y la lente se precalculan una vez como bitmaps
  * y luego solo se copian con drawBitmap, que es lo barato en el Mali-400.
  * Vidrio claro, no esmerilado: el fondo se ve nítido y atenuado.
+ *
+ * Launcher's Liquid Glass material. Everything is drawn 1:1 on the 480 × 360
+ * screen (mdpi): the panel and lens are precomputed once as bitmaps and then
+ * only copied with drawBitmap, which is cheap on the Mali-400. Clear glass, not
+ * frosted: the background looks sharp and dimmed.
  */
 public final class Look {
     private Look() {}
@@ -50,15 +55,15 @@ public final class Look {
     private static Context app;
     private static Bitmap wallpaper;
     private static String wallpaperName;
-    /** Luminancia media de la zona del panel: decide si el vidrio es claro u oscuro. */
+    /** Luminancia media de la zona del panel: decide si el vidrio es claro u oscuro. · Average luminance of the panel area: decides whether the glass is light or dark. */
     public static float wallLum = 0.2f;
-    /** Luminancia media de la zona de vista previa (derecha). */
+    /** Luminancia media de la zona de vista previa (derecha). · Average luminance of the preview area (right). */
     public static float previewLum = 0.2f;
 
-    /** Rótulos sobre el fondo de la vista previa: tinta si es claro, crema si no. */
+    /** Rótulos sobre el fondo de la vista previa: tinta si es claro, crema si no. · Labels over the preview background: ink if light, cream if not. */
     public static int captionInk() { wallpaper(); return previewLum > 0.6f ? INK : CREAM; }
     public static int captionInk2() { wallpaper(); return previewLum > 0.6f ? INK_2 : CREAM_2; }
-    // Con límite en bytes: el asomo (alto animado) y las píldoras (ancho del texto) crean claves nuevas.
+    // Con límite en bytes: el asomo (alto animado) y las píldoras (ancho del texto) crean claves nuevas. · With a byte limit: the peek (animated height) and pills (text width) create new keys.
     private static final android.util.LruCache<String, Bitmap> glass = new android.util.LruCache<String, Bitmap>(8 * 1024 * 1024) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getRowBytes() * b.getHeight(); }
     };
@@ -72,23 +77,39 @@ public final class Look {
             medium = Typeface.createFromAsset(app.getAssets(), "fuentes/InterLG-Medium.ttf");
             semibold = Typeface.createFromAsset(app.getAssets(), "fuentes/Inter-SemiBold.ttf");
         } catch (RuntimeException e) {
-            // Sin la fuente seguimos con la del sistema.
+            // Sin la fuente seguimos con la del sistema. · Without the font we continue with the system one.
         }
         iconPaint.setStrokeCap(Paint.Cap.ROUND);
         iconPaint.setStrokeJoin(Paint.Join.ROUND);
         loadWallpaper();
     }
 
-    // --- Fondo ------------------------------------------------------------------
+    // --- Fondo · Background ----------------------------------------------------------------
     public static Bitmap wallpaper() {
         if (!Prefs.wallpaper().equals(wallpaperName)) loadWallpaper();
         return wallpaper;
     }
 
-    /** Fondos que se dibujan por código: siempre están, también en la versión pública. */
+    /** Fondos que se dibujan por código: siempre están, también en la versión pública. · Backgrounds drawn by code: always present, also in the public build. */
     public static final String[] GENERATED = {"Liquid", "Liquid claro"};
 
-    /** Los fondos que hay: los generados y los de assets/fondos (que no se publican). */
+    /** Fondos propios del usuario: PNG o JPG en /Liquid/Wallpapers de la tarjeta. · User's own backgrounds: PNG or JPG in /Liquid/Wallpapers on the card. */
+    public static java.io.File cardWallpapers() {
+        return new java.io.File(android.os.Environment.getExternalStorageDirectory(), "Liquid/Wallpapers");
+    }
+
+    private static java.io.File cardWallpaper(String name) {
+        java.io.File[] fs = cardWallpapers().listFiles();
+        if (fs != null) for (java.io.File f : fs) {
+            String n = f.getName(), low = n.toLowerCase(Locale.ROOT);
+            int dot = n.lastIndexOf('.');
+            if (dot > 0 && n.substring(0, dot).equals(name)
+                    && (low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg"))) return f;
+        }
+        return null;
+    }
+
+    /** Los fondos que hay: los generados, los de assets/fondos y los de la tarjeta (/Liquid/Wallpapers). · The backgrounds available: generated ones, assets/fondos and card ones (/Liquid/Wallpapers). */
     public static String[] wallpapers() {
         java.util.List<String> out = new java.util.ArrayList<>(java.util.Arrays.asList(GENERATED));
         java.util.Set<String> files = new java.util.HashSet<>();
@@ -97,10 +118,21 @@ public final class Look {
             if (list != null) files.addAll(java.util.Arrays.asList(list));
         } catch (Exception ignored) {}
         for (String n : Prefs.WALLPAPERS) if (files.contains(slug(n) + ".png")) out.add(n);
+        java.io.File[] fs = cardWallpapers().listFiles();
+        if (fs != null) {
+            java.util.Arrays.sort(fs);
+            for (java.io.File f : fs) {
+                String n = f.getName(), low = n.toLowerCase(Locale.ROOT);
+                int dot = n.lastIndexOf('.');
+                if (dot <= 0 || !(low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg"))) continue;
+                String name = n.substring(0, dot);
+                if (!out.contains(name)) out.add(name);
+            }
+        }
         return out.toArray(new String[0]);
     }
 
-    /** El fondo `name` a 480 × 360, recién creado; null si no existe. */
+    /** El fondo `name` a 480 × 360, recién creado; null si no existe. · The `name` background at 480 × 360, freshly created; null if it does not exist. */
     public static Bitmap wallpaperBitmap(String name) {
         if (GENERATED[0].equals(name)) return generated(false);
         if (GENERATED[1].equals(name)) return generated(true);
@@ -111,6 +143,40 @@ public final class Look {
             if (b.getWidth() != W || b.getHeight() != H) b = Bitmap.createScaledBitmap(b, W, H, true);
             return b;
         } catch (Exception e) {
+            java.io.File f = cardWallpaper(name);
+            return f == null ? null : fromCard(f);
+        }
+    }
+
+    /**
+     * Un fondo de la tarjeta, de cualquier tamaño: se lee reducido (para no
+     * agotar la memoria del Y1 con una foto grande), se recorta al centro a 4:3
+     * y se escala a 480 × 360.
+     *
+     * A card background, any size: read downscaled (so a large photo does not
+     * exhaust Y1 memory), center-cropped to 4:3 and scaled to 480 × 360.
+     */
+    private static Bitmap fromCard(java.io.File f) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= W && o.outHeight / (sample * 2) >= H) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap src = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            if (src == null) return null;
+            int sw = src.getWidth(), sh = src.getHeight();
+            int cw = sw, ch = sw * 3 / 4;
+            if (ch > sh) { ch = sh; cw = sh * 4 / 3; }
+            Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            new Canvas(out).drawBitmap(src, new android.graphics.Rect((sw - cw) / 2, (sh - ch) / 2, (sw + cw) / 2, (sh + ch) / 2),
+                    new RectF(0, 0, W, H), new Paint(Paint.FILTER_BITMAP_FLAG));
+            src.recycle();
+            return out;
+        } catch (Throwable e) {          // sin memoria o archivo dañado: como si no estuviera · out of memory or damaged file: as if it were not there
             return null;
         }
     }
@@ -118,6 +184,9 @@ public final class Look {
     /**
      * Fondo «Liquid»: tres manchas de luz de color sobre un degradado, muy
      * desenfocadas, como el fondo de un iPhone. Oscuro o claro.
+     *
+     * «Liquid» background: three colored light blobs over a gradient, heavily
+     * blurred, like an iPhone background. Dark or light.
      */
     private static Bitmap generated(boolean light) {
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
@@ -143,9 +212,9 @@ public final class Look {
     private static void loadWallpaper() {
         wallpaperName = Prefs.wallpaper();
         Bitmap b = wallpaperBitmap(wallpaperName);
-        if (b == null) b = generated(true);   // un fondo que no está (p. ej. Nácar sin compilar): Liquid claro
+        if (b == null) b = generated(true);   // un fondo que no está (p. ej. Nácar sin compilar): Liquid claro · a missing background (e.g. Nácar not built): Liquid claro
         wallpaper = b;
-        // Mide la zona del panel (izquierda) en una miniatura.
+        // Mide la zona del panel (izquierda) en una miniatura. · Measures the panel area (left) on a thumbnail.
         Bitmap s = Bitmap.createScaledBitmap(wallpaper, 48, 36, true);
         double sum = 0;
         int n = 0;
@@ -155,7 +224,7 @@ public final class Look {
             n++;
         }
         wallLum = (float) (sum / n);
-        // La vista previa (derecha): sus rótulos van en tinta si el fondo es claro.
+        // La vista previa (derecha): sus rótulos van en tinta si el fondo es claro. · The preview (right): its labels go in ink if the background is light.
         sum = 0;
         n = 0;
         for (int y = 0; y < 36; y++) for (int x = 26; x < 48; x++) {
@@ -174,6 +243,10 @@ public final class Look {
      * Fondo muy difuminado para capas modales (pantalla de carga): se reduce a
      * 120 × 90, se desenfoca con tres pasadas de caja (≈ gaussiano) y se amplía
      * con filtro. Se calcula una vez por fondo.
+     *
+     * Very blurred background for modal layers (loading screen): scaled to
+     * 120 × 90, blurred with three box passes (≈ Gaussian) and scaled up with
+     * filtering. Computed once per background.
      */
     public static synchronized Bitmap blurredWallpaper() {
         Bitmap w = wallpaper();
@@ -191,7 +264,7 @@ public final class Look {
         return blurred;
     }
 
-    /** Nombre visible → nombre de archivo: «Índigo» → «indigo», «Cápsulas» → «capsulas». */
+    /** Nombre visible → nombre de archivo: «Índigo» → «indigo», «Cápsulas» → «capsulas». · Visible name → file name: «Índigo» → «indigo», «Cápsulas» → «capsulas». */
     public static String slug(String name) {
         String n = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD);
         return n.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
@@ -203,6 +276,10 @@ public final class Look {
      * Fondo muy claro (blanco, cápsulas pastel): el vidrio claro no puede ser más
      * blanco que lo de detrás, o parece plástico lechoso. Pasa a un gris claro, un
      * poco más oscuro que el fondo, y así se lee como vidrio.
+     *
+     * Very light background (white, pastel pills): clear glass cannot be whiter
+     * than what is behind, or it looks like milky plastic. It moves to a light
+     * gray, slightly darker than the background, so it reads as glass.
      */
     public static boolean veryLight() { return wallLum > 0.7f; }
 
@@ -210,6 +287,10 @@ public final class Look {
      * Soporte de las listas (la columna y la barra): claro sobre fondos claros, pero
      * oscuro otra vez sobre fondos muy claros, donde un panel claro se pierde. La
      * gota de selección se adapta sola encima.
+     *
+     * List support (the column and bar): light over light backgrounds, but dark
+     * again over very light backgrounds, where a light panel gets lost. The
+     * selection drop adapts on its own.
      */
     public static boolean lightSupport() { return lightGlass() && !veryLight(); }
 
@@ -218,10 +299,10 @@ public final class Look {
         if (dim > 0) c.drawColor(Color.argb((int) (dim * 255), 10, 13, 20));
     }
 
-    // --- Vidrio -----------------------------------------------------------------
-    private static final int PAD = 12;   // margen para la sombra
+    // --- Vidrio · Glass ---------------------------------------------------------------------
+    private static final int PAD = 12;   // margen para la sombra · margin for the shadow
 
-    /** Panel de vidrio de w × h con radio r, en (x, y). tint: opacidad del vidrio oscuro. */
+    /** Panel de vidrio de w × h con radio r, en (x, y). tint: opacidad del vidrio oscuro. · Glass panel of w × h with radius r, at (x, y). tint: opacity of the dark glass. */
     public static void drawPanel(Canvas c, float x, float y, int w, int h, int r, float tint, boolean light) {
         String key = "p" + w + "x" + h + "r" + r + "t" + tint + (light ? (veryLight() ? "V" : "L") : "D");
         Bitmap b = glass.get(key);
@@ -230,19 +311,19 @@ public final class Look {
             Canvas g = new Canvas(b);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             RectF rect = new RectF(PAD, PAD, PAD + w, PAD + h);
-            // Sombra suave (0 2 10 negro 28 %).
+            // Sombra suave (0 2 10 negro 28 %). · Soft shadow (0 2 10 black 28%).
             p.setColor(0x47000000);
             p.setMaskFilter(new BlurMaskFilter(8, BlurMaskFilter.Blur.NORMAL));
             g.drawRoundRect(new RectF(rect.left, rect.top + 2, rect.right, rect.bottom + 2), r, r, p);
             p.setMaskFilter(null);
-            // El hueco de la sombra bajo el vidrio se borra para que el fondo se vea limpio.
+            // El hueco de la sombra bajo el vidrio se borra para que el fondo se vea limpio. · The shadow gap under the glass is cleared so the background looks clean.
             p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
             g.drawRoundRect(rect, r, r, p);
             p.setXfermode(null);
             p.setColor(light ? (veryLight() ? Color.argb(150, 210, 214, 221) : Color.argb(158, 250, 250, 252))
                     : Color.argb((int) (tint * 255), 16, 20, 28));
             g.drawRoundRect(rect, r, r, p);
-            // Grosor del vidrio: banda interior de 5 px, luz arriba y rebote abajo.
+            // Grosor del vidrio: banda interior de 5 px, luz arriba y rebote abajo. · Glass thickness: 5 px inner band, light on top and bounce below.
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(5f);
             p.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
@@ -250,7 +331,7 @@ public final class Look {
                     new float[]{0f, Math.min(0.3f, 40f / h), Math.max(0.7f, 1f - 40f / h), 1f}, Shader.TileMode.CLAMP));
             g.drawRoundRect(new RectF(rect.left + 2.5f, rect.top + 2.5f, rect.right - 2.5f, rect.bottom - 2.5f), r - 2.5f, r - 2.5f, p);
             p.setShader(null);
-            // Especular: luz vertical arriba, contraluz abajo.
+            // Especular: luz vertical arriba, contraluz abajo. · Specular: vertical light on top, backlight below.
             p.setStrokeWidth(1f);
             p.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
                     new int[]{0x6BFFFFFF, 0x14FFFFFF, 0x1FFFFFFF}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
@@ -264,6 +345,10 @@ public final class Look {
      * Cápsula de vidrio claro (volumen): cuerpo blanco 22 → 10 % (70 % sobre
      * fondos claros), filo especular arriba que se apaga hacia los lados,
      * contraluz abajo y sombra suave. Radio h / 2. Horneada y cacheada.
+     *
+     * Clear glass pill (volume): white body 22 → 10% (70% over light
+     * backgrounds), specular edge on top that fades toward the sides, backlight
+     * below and soft shadow. Radius h / 2. Baked and cached.
      */
     public static void drawCapsuleGlass(Canvas c, float x, float y, int w, int h, boolean light) {
         String key = "c" + w + "x" + h + (light ? "L" : "D");
@@ -274,7 +359,7 @@ public final class Look {
             Canvas g = new Canvas(b);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             RectF rect = new RectF(PAD, PAD, PAD + w, PAD + h);
-            // Sombra suave (0 2 8 negro 28 %), con el hueco bajo el vidrio borrado.
+            // Sombra suave (0 2 8 negro 28 %), con el hueco bajo el vidrio borrado. · Soft shadow (0 2 8 black 28%), with the gap under the glass cleared.
             p.setColor(0x47000000);
             p.setMaskFilter(new BlurMaskFilter(8, BlurMaskFilter.Blur.NORMAL));
             g.drawRoundRect(new RectF(rect.left, rect.top + 2, rect.right, rect.bottom + 2), r, r, p);
@@ -282,7 +367,7 @@ public final class Look {
             p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
             g.drawRoundRect(rect, r, r, p);
             p.setXfermode(null);
-            // Cuerpo.
+            // Cuerpo. · Body.
             if (light) p.setColor(0xB3FFFFFF);
             else p.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0x38FFFFFF, 0x1AFFFFFF, Shader.TileMode.CLAMP));
             g.drawRoundRect(rect, r, r, p);
@@ -290,14 +375,14 @@ public final class Look {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(1f);
             RectF edge = new RectF(rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f);
-            // Filo especular arriba: blanco 75 % en el centro, apagado en los lados.
+            // Filo especular arriba: blanco 75 % en el centro, apagado en los lados. · Specular edge on top: 75% white in the center, dimmed on the sides.
             g.save();
             g.clipRect(rect.left, rect.top, rect.right, rect.centerY());
             p.setShader(new LinearGradient(rect.left, 0, rect.right, 0,
                     new int[]{0x00FFFFFF, 0xBFFFFFFF, 0xBFFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP));
             g.drawRoundRect(edge, r, r, p);
             g.restore();
-            // Contraluz abajo: blanco 25 %.
+            // Contraluz abajo: blanco 25 %. · Backlight below: 25% white.
             g.save();
             g.clipRect(rect.left, rect.centerY(), rect.right, rect.bottom);
             p.setShader(null);
@@ -309,7 +394,7 @@ public final class Look {
         c.drawBitmap(b, x - PAD, y - PAD, null);
     }
 
-    /** Lente de selección horneada (las listas la deslizan con drawLensTall). */
+    /** Lente de selección horneada (las listas la deslizan con drawLensTall). · Baked selection lens (lists slide it with drawLensTall). */
     public static void drawLens(Canvas c, float x, float y, int w, boolean light, boolean holding) {
         c.drawBitmap(lensBitmap(w, light, holding), x - 4, y - 4, null);
     }
@@ -334,12 +419,12 @@ public final class Look {
             p.setColor(base);
             g.drawRoundRect(rect, r, r, p);
             p.setStyle(Paint.Style.STROKE);
-            // Espesor: luz que entra arriba y rebota abajo, por dentro del canto.
+            // Espesor: luz que entra arriba y rebota abajo, por dentro del canto. · Thickness: light entering on top and bouncing below, inside the edge.
             p.setStrokeWidth(4f);
             p.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
                     new int[]{0x4DFFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x2EFFFFFF}, new float[]{0f, 0.38f, 0.66f, 1f}, Shader.TileMode.CLAMP));
             g.drawRoundRect(new RectF(rect.left + 2, rect.top + 2, rect.right - 2, rect.bottom - 2), r - 2, r - 2, p);
-            // Borde cromático en los extremos.
+            // Borde cromático en los extremos. · Chromatic border at the ends.
             p.setStrokeWidth(1.2f);
             p.setShader(new LinearGradient(rect.left, 0, rect.right, 0,
                     new int[]{0x66FFA070, 0x00FFFFFF, 0x00FFFFFF, 0x6670C8FF}, new float[]{0f, 0.1f, 0.9f, 1f}, Shader.TileMode.CLAMP));
@@ -361,6 +446,10 @@ public final class Look {
      * Lente de alto h (≥ ROW_H) para el deslizamiento líquido: las dos mitades
      * del bitmap horneado van a 1:1 y solo la fila central se estira (un
      * nine-patch hecho en código), así que no hay bordes borrosos.
+     *
+     * Lens of height h (≥ ROW_H) for liquid sliding: both halves of the baked
+     * bitmap go 1:1 and only the middle row stretches (a nine-patch made in code),
+     * so there are no blurred edges.
      */
     public static void drawLensTall(Canvas c, float x, float y, int w, float h, boolean light) {
         if (h <= ROW_H + 0.5f) { drawLens(c, x, y, w, light, false); return; }
@@ -377,7 +466,7 @@ public final class Look {
         c.drawBitmap(b, lensSrc, lensDst, null);
     }
 
-    // --- Lente líquida (refracción real) ----------------------------------------------
+    // --- Lente líquida (refracción real) · Liquid lens (real refraction) -------------------
     // El vidrio de Apple no es un chip translúcido: dobla lo que tiene debajo.
     // Aquí lo que hay debajo de la lente se conoce (fondo + panel, estáticos),
     // así que se vuelve a dibujar a través de la lente con BitmapShader:
@@ -387,6 +476,16 @@ public final class Look {
     //   · espesor: luz interior arriba, contraluz abajo, filo especular que se
     //     desliza con el movimiento y un leve borde cromático en los extremos.
     // Todo vectorial y con objetos reutilizados: ningún objeto nuevo por cuadro.
+    //
+    // Apple's glass is not a translucent chip: it bends what is below it. Here what
+    // is below the lens is known (background + panel, static), so it is drawn again
+    // through the lens with BitmapShader:
+    //   · concentric rings with more magnification toward the edge (a bevel that
+    //     curves the image, especially vertically, like a glass rod);
+    //   · the image drags a little with velocity (liquid inertia);
+    //   · thickness: inner light on top, backlight below, specular edge that slides
+    //     with motion and a slight chromatic border at the ends.
+    // All vector and with reused objects: no new object per frame.
     private static final float[] RING_INSET = {0f, 2f, 4.5f, 8f};
     private static final float[] RING_SX = {1.09f, 1.065f, 1.045f, 1.03f};
     private static final float[] RING_SY = {1.55f, 1.32f, 1.15f, 1.06f};
@@ -397,12 +496,15 @@ public final class Look {
     private static final Paint lensP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final RectF lensR = new RectF();
     private static final android.graphics.Rect shSrc = new android.graphics.Rect();
-    // Degradados en coordenadas 0…1; cada cuadro solo se les cambia la matriz.
+    // Degradados en coordenadas 0…1; cada cuadro solo se les cambia la matriz. · Gradients in 0…1 coordinates; each frame only their matrix is changed.
     private static final LinearGradient gThick = new LinearGradient(0, 0, 0, 1,
             new int[]{0x4DFFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x2EFFFFFF}, new float[]{0f, 0.38f, 0.66f, 1f}, Shader.TileMode.CLAMP);
     private static final LinearGradient gRim = new LinearGradient(0, 0, 0, 1,
             // Filo de Liquid Glass: brilla arriba, se apaga en los costados (un trazo
             // uniforme todo alrededor lo hacía parecer plástico) y refleja abajo.
+            //
+            // Liquid Glass edge: shines on top, fades on the sides (a uniform stroke all
+            // around made it look like plastic) and reflects below.
             new int[]{0xCCFFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x4DFFFFFF}, new float[]{0f, 0.42f, 0.62f, 1f}, Shader.TileMode.CLAMP);
     private static final LinearGradient gFringe = new LinearGradient(0, 0, 1, 0,
             new int[]{0x66FFA070, 0x00FFFFFF, 0x00FFFFFF, 0x6670C8FF}, new float[]{0f, 0.1f, 0.9f, 1f}, Shader.TileMode.CLAMP);
@@ -414,6 +516,9 @@ public final class Look {
     /**
      * Lo que se ve bajo las filas de una lista (fondo atenuado + panel), para
      * refractarlo. 220 px de ancho bastan: la lente vive en el panel izquierdo.
+     *
+     * What is seen under a list's rows (dimmed background + panel), to refract it.
+     * 220 px wide is enough: the lens lives in the left panel.
      */
     public static Bitmap listBackdrop(float dim, int panelY, int panelH, float tint, boolean light) {
         String key = "b" + dim + "y" + panelY + "h" + panelH + "t" + tint + (light ? "L" : "D") + wallpaperName;
@@ -437,7 +542,7 @@ public final class Look {
             Canvas g = new Canvas(b);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             RectF rect = new RectF(8, 8, 8 + w, 8 + h);
-            // Sombra de contacto (cerca y oscura) + sombra de elevación (amplia y suave).
+            // Sombra de contacto (cerca y oscura) + sombra de elevación (amplia y suave). · Contact shadow (close and dark) + elevation shadow (wide and soft).
             p.setColor(light ? 0x1F000000 : 0x33000000);
             p.setMaskFilter(new BlurMaskFilter(6, BlurMaskFilter.Blur.NORMAL));
             g.drawRoundRect(new RectF(rect.left + 2, rect.top + 3, rect.right - 2, rect.bottom + 3), r, r, p);
@@ -463,13 +568,18 @@ public final class Look {
      * coordenadas de pantalla (null = sin refracción). baseW: ancho en reposo.
      * vy: velocidad vertical en px/s (arrastra la imagen y mueve los brillos).
      * press: 0…1, el dedo «apoyado»: la lente se abomba, aumenta y se ilumina.
+     *
+     * Liquid lens at (x, y) of w × h. backdrop: what is below in screen
+     * coordinates (null = no refraction). baseW: resting width. vy: vertical
+     * velocity in px/s (drags the image and moves the highlights). press: 0…1,
+     * the finger «resting»: the lens bulges, magnifies and lights up.
      */
     public static void drawLiquidLens(Canvas c, Bitmap backdrop, float x, float y, float w, float h,
                                       int baseW, boolean light, float vy, float press) {
         drawLiquidLens(c, backdrop, x, y, w, h, -1, baseW, light, vy, press, -1);
     }
 
-    /** Esquina en pantalla del backdrop siguiente (hojas con bitmap propio); vuelve a 0 tras dibujar. */
+    /** Esquina en pantalla del backdrop siguiente (hojas con bitmap propio); vuelve a 0 tras dibujar. · Screen corner of the following backdrop (sheets with their own bitmap); returns to 0 after drawing. */
     private static float backX, backY;
 
     public static void drawLiquidLens(Canvas c, Bitmap backdrop, float bx, float by, float x, float y, float w, float h,
@@ -486,16 +596,19 @@ public final class Look {
     /**
      * Como la anterior, con radio r (−1 = cápsula), sin sombra si baseW ≤ 0 y
      * con el velo blanco veil (alfa 0…255; −1 = el de siempre).
+     *
+     * Like the previous one, with radius r (−1 = pill), without shadow if
+     * baseW ≤ 0 and with the white veil (alpha 0…255; −1 = the usual one).
      */
     public static void drawLiquidLens(Canvas c, Bitmap backdrop, float x, float y, float w, float h, float rr,
                                       int baseW, boolean light, float vy, float press, int veilA) {
-        // Enteros: el renderizador de 4.2 cachea las formas por tamaño.
+        // Enteros: el renderizador de 4.2 cachea las formas por tamaño. · Integers: the 4.2 renderer caches shapes by size.
         x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
         float r = rr < 0 ? Math.min(h, w) / 2f : Math.min(Math.round(rr), Math.min(h, w) / 2f);
         float cx = x + w / 2f, cy = y + h / 2f;
-        float speed = Math.max(-1f, Math.min(1f, vy / 900f));   // −1…1
+        float speed = Math.max(-1f, Math.min(1f, vy / 900f));   // −1…1 · −1…1
 
-        // 1. Sombra horneada (nine-slice vertical; se estrecha con la lente).
+        // 1. Sombra horneada (nine-slice vertical; se estrecha con la lente). · 1. Baked shadow (vertical nine-slice; narrows with the lens).
         if (baseW > 0) drawLensShadow(c, x, y, w, h, baseW, light);
         drawLensBody(c, backdrop, x, y, w, h, r, cx, cy, speed, light, vy, press, veilA);
     }
@@ -519,7 +632,7 @@ public final class Look {
 
     private static void drawLensBody(Canvas c, Bitmap backdrop, float x, float y, float w, float h, float r,
                                      float cx, float cy, float speed, boolean light, float vy, float press, int veilA) {
-        // 2. Refracción: del canto al centro, cada anillo con menos aumento.
+        // 2. Refracción: del canto al centro, cada anillo con menos aumento. · 2. Refraction: from edge to center, each ring with less magnification.
         lensP.setStyle(Paint.Style.FILL);
         if (backdrop != null) {
             int slot = backdrop == lensBack[0] ? 0 : backdrop == lensBack[1] ? 1 : -1;
@@ -549,15 +662,15 @@ public final class Look {
             }
         }
 
-        // 3. Cuerpo: un velo blanco (más en vidrio claro); se ilumina al pulsar.
+        // 3. Cuerpo: un velo blanco (más en vidrio claro); se ilumina al pulsar. · 3. Body: a white veil (more on clear glass); lights up on press.
         lensP.setShader(null);
         int veil = veilA >= 0 ? veilA : backdrop == null ? (light ? 0xD9 : 0x29) : (light ? 0x80 : 0x1C);
         veil = Math.min(255, veil + (int) (press * 0x26));
-        lensP.setColor(veil << 24 | 0xFFFFFF);   // la gota siempre clara; con fondos muy claros se oscurece la columna (drawPanel)
+        lensP.setColor(veil << 24 | 0xFFFFFF);   // la gota siempre clara; con fondos muy claros se oscurece la columna (drawPanel) · the drop always light; on very light backgrounds the column darkens (drawPanel)
         lensR.set(x, y, x + w, y + h);
         c.drawRoundRect(lensR, r, r, lensP);
 
-        // 4. Espesor: luz que entra arriba y rebota abajo, por dentro del canto.
+        // 4. Espesor: luz que entra arriba y rebota abajo, por dentro del canto. · 4. Thickness: light entering on top and bouncing below, inside the edge.
         lensP.setColor(0xFFFFFFFF);
         lensP.setStyle(Paint.Style.STROKE);
         lensP.setStrokeWidth(4f);
@@ -566,14 +679,14 @@ public final class Look {
         lensR.set(x + 2, y + 2, x + w - 2, y + h - 2);
         c.drawRoundRect(lensR, r - 2, r - 2, lensP);
 
-        // 5. Borde cromático en los extremos (cálido a la izquierda, frío a la derecha).
+        // 5. Borde cromático en los extremos (cálido a la izquierda, frío a la derecha). · 5. Chromatic border at the ends (warm on the left, cool on the right).
         lensP.setStrokeWidth(1.2f);
         unit(gFringe, x, 0, w, 1);
         lensP.setShader(gFringe);
         lensR.set(x + 1.4f, y + 1.4f, x + w - 1.4f, y + h - 1.4f);
         c.drawRoundRect(lensR, r - 1.4f, r - 1.4f, lensP);
 
-        // 6. Filo: luz arriba, apagado a media altura, contraluz abajo.
+        // 6. Filo: luz arriba, apagado a media altura, contraluz abajo. · 6. Edge: light on top, dimmed halfway, backlight below.
         lensP.setStrokeWidth(1f);
         unit(gRim, 0, y, 1, h);
         lensP.setShader(gRim);
@@ -582,6 +695,9 @@ public final class Look {
 
         // 7. Brillo especular arriba y cáustica abajo: con el movimiento, la luz
         //    se desliza a lo largo del canto como en un líquido que se mece.
+        //
+        // 7. Specular shine on top and caustic below: with motion, the light slides
+        //    along the edge as in a swaying liquid.
         float hx = 0.3f - 0.14f * speed, spread = w * 0.55f;
         lensP.setStrokeWidth(1.6f);
         int specA = (int) (0xE6 * (1f - 0.35f * Math.max(0f, speed)) + 0x19 * press);
@@ -606,7 +722,7 @@ public final class Look {
 
     private static final RectF glowRect = new RectF();
 
-    /** Brillo extra sobre la lente (0…1): la pulsación larga «cargándose». */
+    /** Brillo extra sobre la lente (0…1): la pulsación larga «cargándose». · Extra shine over the lens (0…1): the long press «charging up». */
     public static void drawLensGlow(Canvas c, float x, float y, int w, float amount) {
         fill.setShader(null);
         fill.setStyle(Paint.Style.FILL);
@@ -615,7 +731,7 @@ public final class Look {
         c.drawRoundRect(glowRect, ROW_H / 2f, ROW_H / 2f, fill);
     }
 
-    // --- Texto ------------------------------------------------------------------
+    // --- Texto · Text ----------------------------------------------------------------------
     public static TextPaint text(Typeface tf, float size, int color) {
         text.setTypeface(tf);
         text.setTextSize(size);
@@ -625,13 +741,13 @@ public final class Look {
         return text;
     }
 
-    /** Dibuja `s` recortado con «…» a `maxW` px. La línea base es y. */
+    /** Dibuja `s` recortado con «…» a `maxW` px. La línea base es y. · Draws `s` trimmed with «…» to `maxW` px. The baseline is y. */
     public static void drawText(Canvas c, CharSequence s, float x, float y, float maxW) {
         CharSequence t = TextUtils.ellipsize(L.t(s), text, maxW, TextUtils.TruncateAt.END);
         c.drawText(t, 0, t.length(), x, y, text);
     }
 
-    /** Como drawText, centrado en cx. */
+    /** Como drawText, centrado en cx. · Like drawText, centered at cx. */
     public static void drawTextCentered(Canvas c, CharSequence s, float cx, float y, float maxW) {
         CharSequence t = TextUtils.ellipsize(L.t(s), text, maxW, TextUtils.TruncateAt.END);
         Paint.Align old = text.getTextAlign();
@@ -647,7 +763,7 @@ public final class Look {
     private static long clockMinute = -1;
     private static boolean clockWas24;
 
-    /** Hora de la barra. Se formatea una vez por minuto: antes creaba objetos en cada cuadro. */
+    /** Hora de la barra. Se formatea una vez por minuto: antes creaba objetos en cada cuadro. · Bar clock. Formatted once per minute: it used to create objects every frame. */
     public static String clock() {
         long now = System.currentTimeMillis(), minute = now / 60000;
         boolean h24 = Prefs.clock24();
@@ -660,10 +776,10 @@ public final class Look {
         return clockText;
     }
 
-    private static final RectF battRect = new RectF();   // reutilizado: sin objetos por cuadro
+    private static final RectF battRect = new RectF();   // reutilizado: sin objetos por cuadro · reused: no per-frame objects
     public static final int GREEN = 0xFF34C759, CHARGE_GREEN = 0xFF6EDC6E, RED = 0xFFFF453A;
 
-    /** Rayo en una caja de 1 × 1 (se escala al dibujar): el de la carga de iOS. */
+    /** Rayo en una caja de 1 × 1 (se escala al dibujar): el de la carga de iOS. · Bolt in a 1 × 1 box (scaled when drawn): the iOS charging one. */
     public static final android.graphics.Path BOLT = new android.graphics.Path();
     static {
         BOLT.moveTo(0.62f, 0f);
@@ -675,7 +791,7 @@ public final class Look {
         BOLT.close();
     }
 
-    /** Rayo de w × h con su esquina en (x, y). */
+    /** Rayo de w × h con su esquina en (x, y). · Bolt of w × h with its corner at (x, y). */
     public static void drawBolt(Canvas c, float x, float y, float w, float h, Paint p) {
         c.save();
         c.translate(x, y);
@@ -690,6 +806,12 @@ public final class Look {
      * color del contorno, como en iOS). A partir del 20 % sin cargar, roja.
      * Devuelve el borde izquierdo de lo dibujado, para poner los iconos de
      * estado a su izquierda sin chocar (el ancho del % cambia: «9 %» / «100 %»).
+     *
+     * Battery (and its %, if shown) right-aligned at `right`. Charging: green
+     * fill with the bolt on top (cut out with a halo the color of the outline, as
+     * in iOS). From 20% without charging, red. Returns the left edge of what was
+     * drawn, to put the status icons to its left without colliding (the % width
+     * changes: «9 %» / «100 %»).
      */
     public static float drawBattery(Canvas c, float right, float cy, int color) {
         float w = 22, h = 11;
@@ -709,10 +831,10 @@ public final class Look {
         battRect.set(x + 2, y + 2, x + 2 + inner, y + h - 2);
         c.drawRoundRect(battRect, 1, 1, p);
         if (charging) {
-            // Halo oscuro y rayo claro: se lee sobre el verde y sobre el hueco vacío.
+            // Halo oscuro y rayo claro: se lee sobre el verde y sobre el hueco vacío. · Dark halo and light bolt: it reads over the green and over the empty gap.
             p.setColor(0xB3000000);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(0.17f);       // en unidades del rayo (se escala ×9): ≈ 1,5 px
+            p.setStrokeWidth(0.17f);       // en unidades del rayo (se escala ×9): ≈ 1,5 px · in bolt units (scaled ×9): ≈ 1.5 px
             p.setStrokeJoin(Paint.Join.ROUND);
             drawBolt(c, x + w / 2 - 4.5f, cy - 6.5f, 9, 13, p);
             p.setStyle(Paint.Style.FILL);
@@ -730,7 +852,7 @@ public final class Look {
         return x;
     }
 
-    /** Tono estable a partir de un texto: para carátulas que faltan. */
+    /** Tono estable a partir de un texto: para carátulas que faltan. · Stable hue from a text: for missing covers. */
     public static int hue(String s) {
         return (s == null ? 0 : (s.hashCode() & 0x7fffffff)) % 360;
     }

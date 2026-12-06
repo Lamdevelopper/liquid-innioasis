@@ -13,13 +13,17 @@ import java.util.List;
  * Iconos de trazo y relleno en un lienzo de 24 unidades, interpretados
  * con un lector mínimo de rutas SVG.
  * Se dibujan como vectores al tamaño final (1:1), nunca como bitmap escalado.
+ *
+ * Line and filled icons on a 24-unit canvas, interpreted with a minimal SVG
+ * path reader. Drawn as vectors at the final size (1:1), never as a scaled
+ * bitmap.
  */
 public final class Icons {
     private Icons() {}
 
     private static final HashMap<String, String> SRC = new HashMap<>();
     private static final HashMap<String, Path> CACHE = new HashMap<>();
-    // Los glifos de Inicio se trazaron como siluetas con recortes, en una caja de 24.
+    // Los glifos de Inicio se trazaron como siluetas con recortes, en una caja de 24. · Home glyphs were traced as silhouettes with cutouts, in a 24 box.
     private static final List<String> FILLED = Arrays.asList(
             "play", "pause", "wave", "note", "shuffle", "book", "radio", "grid", "gear");
 
@@ -45,7 +49,7 @@ public final class Icons {
                 + "L4.58,15.06 Q4.7,15.01 4.84,14.81 L5.16,14.39 Q5.31,14.2 5.31,13.27 L5.31,11.27 Q5.31,10.34 "
                 + "5.16,10.15 L4.84,9.73 Q4.7,9.53 4.44,9.48 Z");
         SRC.put("up", "M12 19V5M5 12l7-7 7 7");
-        SRC.put("check", "M5 12.5l4.5 4.5L19 7.5");   // ✓ del fondo en uso
+        SRC.put("check", "M5 12.5l4.5 4.5L19 7.5");   // ✓ del fondo en uso · ✓ of the background in use
         SRC.put("note", "M21.06,2.84 Q20.94,2.67 20.76,2.64 L20.36,2.57 Q20.17,2.53 17.59,3.16 L12,4.5 Q9.42,5.12 9.23,5.24 "
                 + "L8.83,5.49 Q8.65,5.61 8.6,5.71 L8.49,5.93 Q8.44,6.03 8.44,8.16 L8.44,12.77 Q8.44,14.9 8,14.88 "
                 + "L7.06,14.85 Q6.62,14.83 6.35,14.9 L5.77,15.04 Q5.5,15.11 5.17,15.29 L4.44,15.69 Q4.11,15.88 "
@@ -187,7 +191,7 @@ public final class Icons {
         SRC.put("pause", "r6,4,4,16,1|r14,4,4,16,1");
     }
 
-    /** Dibuja el icono `name` en un cuadrado de `size` px con esquina en (x, y). */
+    /** Dibuja el icono `name` en un cuadrado de `size` px con esquina en (x, y). · Draws icon `name` in a `size` px square with its corner at (x, y). */
     public static void draw(Canvas c, String name, float x, float y, float size, int color) {
         Path p = path(name);
         if (p == null) return;
@@ -204,7 +208,7 @@ public final class Icons {
         c.restore();
     }
 
-    /** Variante rellena (Me gusta activo). */
+    /** Variante rellena (Me gusta activo). · Filled variant (Me gusta active). */
     public static void drawFilled(Canvas c, String name, float x, float y, float size, int color) {
         Path p = path(name);
         if (p == null) return;
@@ -228,10 +232,10 @@ public final class Icons {
         p = new Path();
         if (FILLED.contains(name)) p.setFillType(Path.FillType.EVEN_ODD);
         for (String part : src.split("\\|")) {
-            if (part.startsWith("c")) {                    // círculo: c cx,cy,r
+            if (part.startsWith("c")) {                    // círculo: c cx,cy,r · circle: c cx,cy,r
                 float[] v = nums(part.substring(1));
                 p.addCircle(v[0], v[1], v[2], Path.Direction.CW);
-            } else if (part.startsWith("r")) {             // rectángulo: r x,y,w,h,rx
+            } else if (part.startsWith("r")) {             // rectángulo: r x,y,w,h,rx · rectangle: r x,y,w,h,rx
                 float[] v = nums(part.substring(1));
                 p.addRoundRect(new RectF(v[0], v[1], v[0] + v[2], v[1] + v[3]), v[4], v[4], Path.Direction.CW);
             } else {
@@ -249,7 +253,7 @@ public final class Icons {
         return v;
     }
 
-    // --- Lector de rutas SVG (M L H V C S Q A Z, absolutas y relativas) ---------
+    // --- Lector de rutas SVG (M L H V C S Q A Z, absolutas y relativas) · SVG path reader (M L H V C S Q A Z, absolute and relative) ---------
     private static int pos;
     private static String str;
 
@@ -270,7 +274,7 @@ public final class Icons {
                 case 'M': {
                     x = ox + num(); y = oy + num();
                     p.moveTo(x, y); sx = x; sy = y;
-                    cmd = rel ? 'l' : 'L';                 // pares siguientes = líneas
+                    cmd = rel ? 'l' : 'L';                 // pares siguientes = líneas · following pairs = lines
                     break;
                 }
                 case 'L': x = ox + num(); y = oy + num(); p.lineTo(x, y); break;
@@ -299,7 +303,7 @@ public final class Icons {
                 }
                 case 'A': {
                     float rx = num(), ry = num();
-                    num();                                 // rotación: siempre 0 en estos iconos
+                    num();                                 // rotación: siempre 0 en estos iconos · rotation: always 0 in these icons
                     boolean large = flag(), sweep = flag();
                     float nx = ox + num(), ny = oy + num();
                     arc(p, x, y, rx, ry, large, sweep, nx, ny);
@@ -336,7 +340,7 @@ public final class Icons {
         return Float.parseFloat(str.substring(start, pos));
     }
 
-    /** Arco SVG de extremo a extremo convertido a centro, sin rotación. */
+    /** Arco SVG de extremo a extremo convertido a centro, sin rotación. · SVG arc from endpoint to center, without rotation. */
     private static void arc(Path p, float x1, float y1, float rx, float ry, boolean large, boolean sweep, float x2, float y2) {
         if (rx == 0 || ry == 0) { p.lineTo(x2, y2); return; }
         double dx = (x1 - x2) / 2.0, dy = (y1 - y2) / 2.0;

@@ -25,6 +25,11 @@ import java.util.concurrent.Executors;
  * redondeadas: se decodifican en un hilo aparte y se guardan en una caché
  * LRU. Así la rueda nunca espera a la tarjeta SD y nada se escala al dibujar.
  * Orden: carátula de MediaStore → imagen incrustada → folder.jpg / cover.jpg.
+ *
+ * Covers at the exact size they are drawn, with corners already rounded:
+ * decoded on a separate thread and kept in an LRU cache. That way the wheel
+ * never waits for the SD card and nothing is scaled while drawing.
+ * Order: MediaStore art → embedded picture → folder.jpg / cover.jpg.
  */
 public final class ArtCache {
     private ArtCache() {}
@@ -37,7 +42,7 @@ public final class ArtCache {
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
 
-    /** Devuelve la carátula si ya está lista; si no, la pide y redibuja `who` al llegar. */
+    /** Devuelve la carátula si ya está lista; si no, la pide y redibuja `who` al llegar. · Returns the cover if it is ready; otherwise requests it and redraws `who` when it arrives. */
     public static Bitmap get(final Library.Album a, final int size, final int radius, final View who) {
         if (a == null) return null;
         final String key = a.id + "@" + size + "r" + radius;
@@ -111,7 +116,7 @@ public final class ArtCache {
         return path != null ? BitmapFactory.decodeFile(path, o) : BitmapFactory.decodeByteArray(data, 0, data.length, o);
     }
 
-    /** Recorta al centro, escala a size × size una sola vez y redondea las esquinas. */
+    /** Recorta al centro, escala a size × size una sola vez y redondea las esquinas. · Crops to the center, scales to size × size once and rounds the corners. */
     private static Bitmap rounded(Bitmap src, int size, int radius) {
         Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
@@ -128,7 +133,7 @@ public final class ArtCache {
         return out;
     }
 
-    /** Color medio de la carátula, para el fondo de Now Playing. */
+    /** Color medio de la carátula, para el fondo de Now Playing. · Average color of the cover, for the Now Playing background. */
     public static int average(Bitmap b) {
         if (b == null) return Color.rgb(40, 46, 58);
         Bitmap one = Bitmap.createScaledBitmap(b, 1, 1, true);

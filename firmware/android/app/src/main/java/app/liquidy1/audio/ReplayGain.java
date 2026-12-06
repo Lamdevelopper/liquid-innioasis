@@ -11,6 +11,10 @@ import java.util.Locale;
  * Lee las etiquetas ReplayGain de un archivo: comentarios Vorbis de FLAC y
  * marcos TXXX de ID3v2 (MP3). Devuelve {ganancia de pista, de álbum, pico de
  * pista, pico de álbum}; NaN donde no hay dato. MediaMetadataRetriever no las da.
+ *
+ * Reads a file's ReplayGain tags: Vorbis comments in FLAC and ID3v2 TXXX frames
+ * (MP3). Returns {track gain, album gain, track peak, album peak}; NaN where a
+ * value is missing. MediaMetadataRetriever does not provide them.
  */
 final class ReplayGain {
     private ReplayGain() {}
@@ -81,9 +85,12 @@ final class ReplayGain {
             if (size <= 0 || size > 16 * 1024 * 1024 || ver < 3) return;
             // Marco a marco, saltando lo que no es TXXX: la carátula incrustada puede
             // pesar varios MB y leerla retrasaba el arranque de la canción.
+            //
+            // Frame by frame, skipping anything that is not TXXX: embedded cover art can
+            // weigh several MB and reading it delayed the start of the track.
             int p = 0;
             byte[] fh = new byte[10];
-            if ((hd[5] & 0x40) != 0) {                                  // cabecera extendida
+            if ((hd[5] & 0x40) != 0) {                                  // cabecera extendida · extended header
                 byte[] x = new byte[4];
                 in.readFully(x);
                 int ext = ver == 4 ? syncsafe(x, 0) - 4 : be32(x, 0);

@@ -13,6 +13,9 @@ import app.liquidy1.ui.Look;
 /**
  * Lo que no se deshace se confirma manteniendo el centro 2 s; la barra se
  * llena mientras tanto. Soltar antes o ↩ cancela.
+ *
+ * What cannot be undone is confirmed by holding the center for 2 s; the bar
+ * fills meanwhile. Releasing earlier or ↩ cancels.
  */
 public final class ConfirmScreen extends Screen {
     public static final long CONFIRM_MS = 2000;
@@ -81,7 +84,7 @@ public final class ConfirmScreen extends Screen {
         Look.drawTextCentered(c, "Mantén el centro 2 s para confirmar · ↩ cancela", 240, 313, 400);
     }
 
-    /** Texto en varias líneas; devuelve la y siguiente. */
+    /** Texto en varias líneas; devuelve la y siguiente. · Multi-line text; returns the next y. */
     private static float wrap(Canvas c, String s, float x, float y, float w) {
         s = L.t(s);
         while (!s.isEmpty()) {

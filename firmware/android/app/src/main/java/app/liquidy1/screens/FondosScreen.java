@@ -24,6 +24,12 @@ import app.liquidy1.ui.Tiles;
  * diminuta de Home encima, para ver cómo queda antes de elegirlo. El centro lo
  * pone; el actual lleva ✓. Las miniaturas se hornean al verlas (redondeadas,
  * con filo de vidrio y sombra) y se guardan las últimas cuatro.
+ *
+ * Background picker (Ajustes → Pantalla → Fondo), like iOS: names on the left;
+ * on the right, a card with the background and a tiny Home mockup on top, to see
+ * how it looks before choosing. The center sets it; the current one has ✓.
+ * Thumbnails are baked when seen (rounded, with a glass edge and shadow) and the
+ * last four are cached.
  */
 public final class FondosScreen extends ListScreen {
     private static final int CW = 232, CH = 174, CX = 236, CY = 64, R = 16, PAD = 8;
@@ -63,7 +69,7 @@ public final class FondosScreen extends ListScreen {
         captionShadow();
         Look.drawTextCentered(c, current ? "En uso" : "Pulsa el centro para usarlo", CX + CW / 2f, CY + CH + 56, 240);
         Look.text.clearShadowLayer();
-        if (current) {                       // ✓ en un disco verde, en la esquina de la tarjeta
+        if (current) {                       // ✓ en un disco verde, en la esquina de la tarjeta · ✓ on a green disc, in the card's corner
             Paint p = Look.fill;
             p.setShader(null);
             p.setStyle(Paint.Style.FILL);
@@ -73,7 +79,7 @@ public final class FondosScreen extends ListScreen {
         }
     }
 
-    /** Miniatura horneada: fondo, maqueta de Home, filo de vidrio y sombra. */
+    /** Miniatura horneada: fondo, maqueta de Home, filo de vidrio y sombra. · Baked thumbnail: background, Home mockup, glass edge and shadow. */
     private Bitmap card(String name) {
         Bitmap b = cards.get(name);
         if (b != null) return b;
@@ -87,7 +93,7 @@ public final class FondosScreen extends ListScreen {
         p.setMaskFilter(new android.graphics.BlurMaskFilter(6, android.graphics.BlurMaskFilter.Blur.NORMAL));
         g.drawRoundRect(new RectF(r.left, r.top + 3, r.right, r.bottom + 3), R, R, p);
         p.setMaskFilter(null);
-        // Fondo escalado a la tarjeta, recortado en redondo.
+        // Fondo escalado a la tarjeta, recortado en redondo. · Background scaled to the card, cropped rounded.
         BitmapShader sh = new BitmapShader(wall, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         android.graphics.Matrix m = new android.graphics.Matrix();
         float k = CW / (float) Look.W;
@@ -97,7 +103,7 @@ public final class FondosScreen extends ListScreen {
         p.setShader(sh);
         g.drawRoundRect(r, R, R, p);
         p.setShader(null);
-        // Maqueta de Home a escala: panel de vidrio con siete filas y la primera elegida.
+        // Maqueta de Home a escala: panel de vidrio con siete filas y la primera elegida. · Scaled Home mockup: glass panel with seven rows and the first one selected.
         boolean light = luminance(wall) > 0.55f;
         float px = PAD + 3 * k, py = PAD + 3 * k, pw = 210 * k, ph = 354 * k;
         p.setColor(light ? 0x9EFAFAFC : 0x6B10141C);
@@ -112,7 +118,7 @@ public final class FondosScreen extends ListScreen {
             p.setColor(ink);
             g.drawRoundRect(new RectF(PAD + 22 * k, ry + 17 * k, PAD + (22 + 110 - i * 7) * k, ry + 25 * k), 4 * k, 4 * k, p);
         }
-        // Filo de vidrio: luz arriba, contraluz abajo.
+        // Filo de vidrio: luz arriba, contraluz abajo. · Glass edge: light on top, backlight below.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.5f);
         p.setShader(new LinearGradient(0, r.top, 0, r.bottom, new int[]{0xCCFFFFFF, 0x1FFFFFFF, 0x4DFFFFFF},
@@ -123,7 +129,7 @@ public final class FondosScreen extends ListScreen {
         return b;
     }
 
-    /** Luminancia media de la zona del panel (como Look.lightGlass). */
+    /** Luminancia media de la zona del panel (como Look.lightGlass). · Average luminance of the panel area (like Look.lightGlass). */
     private static float luminance(Bitmap w) {
         Bitmap s = Bitmap.createScaledBitmap(w, 48, 36, true);
         double sum = 0;

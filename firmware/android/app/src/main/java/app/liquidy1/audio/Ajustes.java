@@ -10,6 +10,10 @@ import app.liquidy1.Prefs;
  * Los ajustes de sonido del motor Liquid, los mismos de Rockbox: cada uno con su
  * clave, rango, paso, valor por defecto y una línea que dice qué hace. Se guardan
  * como enteros en Prefs (dB en décimas, Hz, %, ms) y la UI los lista tal cual.
+ *
+ * Liquid engine sound settings, the same as Rockbox: each with its key, range,
+ * step, default value and a line saying what it does. Stored as integers in
+ * Prefs (dB in tenths, Hz, %, ms); the UI lists them as-is.
  */
 public final class Ajustes {
     private Ajustes() {}
@@ -20,9 +24,9 @@ public final class Ajustes {
         public final String key, label, help;
         public final int min, max, step, def;
         public final Unit unit;
-        /** Opciones con nombre (en lugar de número). */
+        /** Opciones con nombre (en lugar de número). · Named choices (instead of a number). */
         public final String[] choices;
-        /** Paso en escala logarítmica (frecuencias): ±1/12 de octava por muesca. */
+        /** Paso en escala logarítmica (frecuencias): ±1/12 de octava por muesca. · Logarithmic step (frequencies): ±1/12 octave per notch. */
         public final boolean log;
 
         Param(String key, String label, Unit unit, int min, int max, int step, int def, boolean log, String help) {
@@ -39,12 +43,12 @@ public final class Ajustes {
 
         public void set(int v) {
             Prefs.put(key, Math.max(min, Math.min(max, v)));
-            // Tocar un ajuste a mano deja el perfil en «Personalizado».
+            // Tocar un ajuste a mano deja el perfil en «Personalizado». · Touching a setting by hand switches the profile to «Personalizado».
             if (key.startsWith("dsp.")) Prefs.put(Perfiles.CLAVE, Perfiles.PERSONALIZADO);
             Motor.settingsChanged();
         }
 
-        /** Un paso de la rueda; fine = paso fino (⏮ ⏭). */
+        /** Un paso de la rueda; fine = paso fino (⏮ ⏭). · One wheel step; fine = fine step (⏮ ⏭). */
         public int stepped(int v, int dir, boolean fine) {
             if (choices != null) return Math.max(min, Math.min(max, v + dir));
             if (log) {
@@ -85,12 +89,12 @@ public final class Ajustes {
         }
     }
 
-    // --- Motor ----------------------------------------------------------------------
+    // --- Motor · Engine ------------------------------------------------------------------
     public static final Param MOTOR = new Param("motor", "Motor de audio",
             new String[]{"Liquid · alta fidelidad", "Android · anterior"}, 0,
             "Liquid procesa en 64 bits y no toca el audio si todo está en neutro. Android usa el reproductor del sistema.");
 
-    // --- Generales --------------------------------------------------------------------
+    // --- Generales · General ----------------------------------------------------------------
     public static final Param PRECUT = new Param("dsp.precut", "Precorte", Unit.DB10, -240, 0, 5, 0, false,
             "Baja la señal antes de todo: deja margen para no saturar al subir graves o bandas.");
     public static final Param AUTO_HEADROOM = new Param("dsp.autoHeadroom", "Margen automático",
@@ -98,7 +102,7 @@ public final class Ajustes {
     public static final Param DITHER = new Param("dsp.dither", "Dither", new String[]{"TPDF", "TPDF con modelado", "No"}, 0,
             "Al volver a 16 bits, convierte el error de redondeo en un ruido inaudible en vez de distorsión.");
 
-    // --- Tono ---------------------------------------------------------------------------
+    // --- Tono · Tone -----------------------------------------------------------------------
     public static final Param BASS = new Param("dsp.bass", "Graves", Unit.DB10, -240, 240, 5, 0, false,
             "Sube o baja todo lo que está por debajo del corte de graves.");
     public static final Param TREBLE = new Param("dsp.treble", "Agudos", Unit.DB10, -240, 240, 5, 0, false,
@@ -108,7 +112,7 @@ public final class Ajustes {
     public static final Param TREBLE_CUT = new Param("dsp.trebleCut", "Corte de agudos", Unit.HZ, 1000, 16000, 250, 3500, true,
             "Frecuencia donde empiezan los agudos.");
 
-    // --- Estéreo -------------------------------------------------------------------------
+    // --- Estéreo · Stereo -------------------------------------------------------------------
     public static final Param BALANCE = new Param("dsp.balance", "Balance", Unit.BAL, -100, 100, 5, 0, false,
             "Reparte el volumen entre el auricular izquierdo y el derecho.");
     public static final Param CHANNELS = new Param("dsp.channels", "Canales",
@@ -117,7 +121,7 @@ public final class Ajustes {
     public static final Param WIDTH = new Param("dsp.width", "Ancho estéreo", Unit.PCT, 0, 250, 5, 100, false,
             "Con canales «Personalizado»: 0 % es mono, 100 % el original, más de 100 % ensancha.");
 
-    // --- Crossfeed ------------------------------------------------------------------------
+    // --- Crossfeed · Crossfeed -----------------------------------------------------------------
     public static final Param XF = new Param("dsp.xf", "Crossfeed", new String[]{"No", "Meier", "Personalizado"}, 0,
             "Pasa un poco de cada canal al otro, como al oír altavoces: menos fatiga con discos de estéreo extremo.");
     public static final Param XF_DIRECT = new Param("dsp.xfDirect", "Ganancia directa", Unit.DB10, -60, 0, 1, -15, false,
@@ -129,7 +133,7 @@ public final class Ajustes {
     public static final Param XF_HF_CUT = new Param("dsp.xfHfCut", "Corte de agudos", Unit.HZ, 500, 2000, 50, 700, true,
             "Desde qué frecuencia se apagan los agudos cruzados.");
 
-    // --- Ecualizador -----------------------------------------------------------------------
+    // --- Ecualizador · Equalizer ---------------------------------------------------------------
     public static final Param EQ = new Param("dsp.eq", "Ecualizador", new String[]{"No", "Sí"}, 0,
             "Ecualizador paramétrico de 10 bandas: frecuencia, ganancia y Q en cada una.");
     public static final Param EQ_PRECUT = new Param("dsp.eqPrecut", "Precorte del ecualizador", Unit.DB10, -240, 0, 5, 0, false,
@@ -153,7 +157,7 @@ public final class Ajustes {
         return format(EQ_FREQ[b], EQ_FREQ[b].get());
     }
 
-    // --- Compresor --------------------------------------------------------------------------
+    // --- Compresor · Compressor ----------------------------------------------------------------
     public static final Param COMP = new Param("dsp.comp", "Umbral",
             new String[]{"No", "0 dB", "−3 dB", "−6 dB", "−9 dB", "−12 dB", "−15 dB", "−18 dB", "−21 dB", "−24 dB"}, 0,
             "Por encima de este nivel se reduce la ganancia: iguala lo fuerte y lo suave.");
@@ -168,7 +172,7 @@ public final class Ajustes {
     public static final Param COMP_RELEASE = new Param("dsp.compRelease", "Liberación", Unit.MS, 100, 1000, 50, 500, false,
             "Lo que tarda en soltar cuando la señal baja.");
 
-    // --- Surround Haas ------------------------------------------------------------------------
+    // --- Surround Haas · Haas surround ---------------------------------------------------------
     public static final Param HAAS = new Param("dsp.haas", "Retardo", Unit.MS, 0, 30, 1, 0, false,
             "0 = apagado. Un eco muy corto en un lado que abre la imagen estéreo (efecto Haas).");
     public static final Param HAAS_BAL = new Param("dsp.haasBal", "Balance del efecto", Unit.BAL, -100, 100, 5, 0, false,
@@ -182,7 +186,7 @@ public final class Ajustes {
     public static final Param HAAS_MIX = new Param("dsp.haasMix", "Mezcla", Unit.PCT, 0, 100, 5, 50, false,
             "Cuánto efecto se mezcla con la señal original.");
 
-    // --- Graves perceptuales y fatiga -----------------------------------------------------------
+    // --- Graves perceptuales y fatiga · Perceptual bass and fatigue ----------------------------
     public static final Param PBE = new Param("dsp.pbe", "Graves perceptuales", Unit.PCT, 0, 100, 5, 0, false,
             "Añade armónicos de los graves: se oyen más en auriculares pequeños sin subir el nivel real.");
     public static final Param PBE_PRECUT = new Param("dsp.pbePrecut", "Precorte de graves perceptuales", Unit.DB10, -240, 0, 5, -25, false,
@@ -191,7 +195,7 @@ public final class Ajustes {
             new String[]{"No", "Débil", "Moderada", "Fuerte"}, 0,
             "Suaviza la zona de 3-4 kHz, donde el oído es más sensible: escuchas largas más cómodas.");
 
-    // --- ReplayGain -------------------------------------------------------------------------------
+    // --- ReplayGain · ReplayGain ---------------------------------------------------------------
     public static final Param RG = new Param("dsp.rg", "ReplayGain", new String[]{"No", "Pista", "Álbum", "Pista en aleatorio"}, 0,
             "Iguala el volumen entre canciones con las etiquetas ReplayGain del archivo.");
     public static final Param RG_PREAMP = new Param("dsp.rgPreamp", "Preamplificación", Unit.DB10, -120, 120, 5, 0, false,
@@ -199,7 +203,7 @@ public final class Ajustes {
     public static final Param RG_NOCLIP = new Param("dsp.rgNoClip", "Evitar saturación", new String[]{"Sí", "No"}, 0,
             "Usa el pico del archivo para no saturar al subir.");
 
-    /** Todos, para «Restablecer» y para el archivo de ajustes. */
+    /** Todos, para «Restablecer» y para el archivo de ajustes. · All of them, for «Reset» and for the settings file. */
     public static List<Param> all() {
         List<Param> out = new ArrayList<>();
         for (Param p : new Param[]{PRECUT, AUTO_HEADROOM, DITHER, BASS, TREBLE, BASS_CUT, TREBLE_CUT, BALANCE, CHANNELS, WIDTH,

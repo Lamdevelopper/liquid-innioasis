@@ -13,6 +13,10 @@ import app.liquidy1.library.Library;
  * Un libro de la carpeta books/: EPUB (por capítulos) o PDF (por páginas, solo
  * el texto). Se lee por unidades: el lector carga y maqueta una cada vez, así
  * un libro de 300 MB no ocupa memoria.
+ *
+ * A book in the books/ folder: EPUB (by chapters) or PDF (by pages, text only).
+ * Read by units: the reader loads and lays out one at a time, so a 300 MB book
+ * does not take up memory.
  */
 public abstract class Book {
     public final String path;
@@ -23,16 +27,16 @@ public abstract class Book {
         this.title = fileTitle(path);
     }
 
-    /** Capítulos o páginas. */
+    /** Capítulos o páginas. · Chapters or pages. */
     public abstract int count();
 
-    /** Texto de la unidad i (con estilos si el formato los trae). Desde un hilo de fondo. */
+    /** Texto de la unidad i (con estilos si el formato los trae). Desde un hilo de fondo. · Text of unit i (with styles if the format has them). From a background thread. */
     public abstract CharSequence load(int i) throws Exception;
 
-    /** Nombre de la unidad i para el índice. */
+    /** Nombre de la unidad i para el índice. · Name of unit i for the index. */
     public abstract String label(int i);
 
-    /** «Capítulo» o «Página». */
+    /** «Capítulo» o «Página». · «Chapter» or «Page». */
     public abstract String unitName();
 
     public void close() {}
@@ -55,7 +59,7 @@ public abstract class Book {
         return n.replace('_', ' ').trim();
     }
 
-    /** Los EPUB y PDF de books/ (o Books/) en la tarjeta y la memoria interna, por título. */
+    /** Los EPUB y PDF de books/ (o Books/) en la tarjeta y la memoria interna, por título. · The EPUB and PDF files in books/ (or Books/) on the card and internal storage, sorted by title. */
     public static List<File> all() {
         List<File> out = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();

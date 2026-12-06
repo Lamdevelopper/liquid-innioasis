@@ -33,11 +33,27 @@ import app.liquidy1.ui.Motion;
  *   Rueda: tecla · Centro: escribirla · Centro mantenido: menú según el contexto
  *   ↩: borrar (vacía: quita la función; la última vacía: salir)
  *   ⏯: traza en la función activa · en traza, ⏭ / ⏮: acercar / alejar
+ *
+ * Graphing calculator, in the manner of Desmos, with the Y1 wheel.
+ *
+ * Up to four functions (each a color). Each can be:
+ *   · y = f(x)  (or just f(x)): drawn column by column and supports trace;
+ *   · an equation with x and y (x² + y² = 25, x = 3, xy = 4): implicit curve,
+ *     traced with «marching squares» where left − right changes sign;
+ *   · no variables: it is computed (= 42).
+ * Stacked fractions: «a/b» opens the fraction, «→» moves to the denominator and exits.
+ *
+ * Keyboard by categories like Desmos (123 · x y · f(x)); the wheel runs through
+ * them in a row and ⏭ / ⏮ jump from one to another.
+ *
+ *   Wheel: key · Center: type it · Held center: context menu
+ *   ↩: delete (empty: remove the function; last empty: exit)
+ *   ⏯: trace on the active function · while tracing, ⏭ / ⏮: zoom in / out
  */
 public final class GraficaScreen extends Screen {
-    // --- Teclas ----------------------------------------------------------------------
+    // --- Teclas · Keys ---------------------------------------------------------------------
     private static final String[] CATS = {"123", "x y", "f(x)"};
-    /** {categoría, etiqueta en la tira, lo que se ve en la expresión, lo que lee el intérprete}. */
+    /** {categoría, etiqueta en la tira, lo que se ve en la expresión, lo que lee el intérprete}. · {category, strip label, what is shown in the expression, what the parser reads}. */
     private static final String[][] KEYS = {
             {"0", "1", "1", "1"}, {"0", "2", "2", "2"}, {"0", "3", "3", "3"}, {"0", "4", "4", "4"},
             {"0", "5", "5", "5"}, {"0", "6", "6", "6"}, {"0", "7", "7", "7"}, {"0", "8", "8", "8"},
@@ -52,7 +68,7 @@ public final class GraficaScreen extends Screen {
             {"2", "log", "log(", "log("}, {"2", "ln", "ln(", "ln("},
     };
     private static final int K_X = 17, K_Y = 18, K_EQ = 19, K_FRAC = 20, K_NEXT = 21;
-    /** Cierre de fracción: no está en la tira; «→» lo escribe cuando ya se está en el denominador. */
+    /** Cierre de fracción: no está en la tira; «→» lo escribe cuando ya se está en el denominador. · Fraction close: not in the strip; «→» types it once in the denominator. */
     private static final int K_CLOSE = -2;
 
     private static final int CELL = 46, STRIP_Y = 306, STRIP_L = 88;
@@ -62,11 +78,11 @@ public final class GraficaScreen extends Screen {
     private static final int MAX_CELLS = 4;
     private static final int EMPTY = 0, VALUE = 1, EXPLICIT = 2, IMPLICIT = 3, ERROR = 4;
 
-    /** Una función de la lista. */
+    /** Una función de la lista. · A function in the list. */
     private static final class Cell {
         final List<Integer> tokens = new ArrayList<>();
         int kind = EMPTY, color;
-        Expr.Node node;              // EXPLICIT: f(x) · IMPLICIT: F(x, y) · VALUE: la cuenta
+        Expr.Node node;              // EXPLICIT: f(x) · IMPLICIT: F(x, y) · VALUE: la cuenta · EXPLICIT: f(x) · IMPLICIT: F(x, y) · VALUE: the arithmetic
         String error;
         double value = Double.NaN;
         final Path path = new Path();
@@ -82,7 +98,7 @@ public final class GraficaScreen extends Screen {
     private boolean dirty = true, trace;
     private int traceX = (int) (GW / 2);
 
-    // Rejilla de la curva implícita (cada 4 px), reutilizada.
+    // Rejilla de la curva implícita (cada 4 px), reutilizada. · Implicit-curve grid (every 4 px), reused.
     private static final int GRID = 4, NX = (int) (GW / GRID) + 1, NY = (int) (GH / GRID) + 1;
     private final float[] grid = new float[NX * NY];
 
@@ -91,7 +107,7 @@ public final class GraficaScreen extends Screen {
     public GraficaScreen(LiquidActivity app) {
         super(app, "Calculadora gráfica");
         String saved = Prefs.str("grafica2", null);
-        if (saved == null) saved = key("sin") + "," + K_X + "," + key(")");     // la primera vez: sin(x)
+        if (saved == null) saved = key("sin") + "," + K_X + "," + key(")");     // la primera vez: sin(x) · the first time: sin(x)
         for (String part : saved.split(";", -1)) {
             Cell c = new Cell();
             for (String s : part.split(",")) {
@@ -117,10 +133,10 @@ public final class GraficaScreen extends Screen {
 
     private Cell cur() { return cells.get(active); }
 
-    // --- Expresión ----------------------------------------------------------------
+    // --- Expresión · Expression -----------------------------------------------------------
     private static String src(int k) { return k == K_CLOSE ? "))" : KEYS[k][3]; }
 
-    /** Texto para el intérprete: los dígitos van juntos; lo demás, separado. */
+    /** Texto para el intérprete: los dígitos van juntos; lo demás, separado. · Text for the parser: digits stay together; the rest is separated. */
     private static String source(List<Integer> toks, int from, int to) {
         StringBuilder b = new StringBuilder();
         String prev = null;
@@ -140,7 +156,7 @@ public final class GraficaScreen extends Screen {
         return false;
     }
 
-    /** Profundidad de fracción abierta al final: 0 fuera; 1 numerador; 2 denominador (de la más interna). */
+    /** Profundidad de fracción abierta al final: 0 fuera; 1 numerador; 2 denominador (de la más interna). · Depth of the fraction open at the end: 0 outside; 1 numerator; 2 denominator (of the innermost). */
     private static int fracState(List<Integer> toks) {
         List<Integer> stack = new ArrayList<>();
         for (int k : toks) {
@@ -196,7 +212,7 @@ public final class GraficaScreen extends Screen {
         Prefs.put("grafica2", b.toString());
     }
 
-    /** Número a la española: coma decimal, hasta 10 cifras, sin ceros de sobra. */
+    /** Número a la española: coma decimal, hasta 10 cifras, sin ceros de sobra. · Number in Spanish style: decimal comma, up to 10 digits, no trailing zeros. */
     static String fmt(double v) {
         if (Double.isNaN(v) || Double.isInfinite(v)) return "—";
         if (Math.abs(v) >= 1e10 || (Math.abs(v) < 1e-6 && v != 0)) {
@@ -212,7 +228,7 @@ public final class GraficaScreen extends Screen {
         return Double.isNaN(v) || Double.isInfinite(v) || Math.abs(v) >= 1e10 ? v : Math.round(v * 1e4) / 1e4;
     }
 
-    /** Texto plano de una función (para el menú): las fracciones, en línea. */
+    /** Texto plano de una función (para el menú): las fracciones, en línea. · Plain text of a function (for the menu): fractions inline. */
     private static String plain(List<Integer> toks) {
         StringBuilder b = new StringBuilder();
         for (int k : toks) b.append(k == K_FRAC ? "(" : k == K_NEXT ? ")/(" : k == K_CLOSE ? ")" : KEYS[k][2]);
@@ -220,12 +236,12 @@ public final class GraficaScreen extends Screen {
         return s.length() > 18 ? s.substring(0, 17) + "…" : s;
     }
 
-    // --- Entrada ------------------------------------------------------------------
+    // --- Entrada · Input ------------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) {
         if (trace) {
             int step = speed >= 3 ? 8 : 2;
             int n = traceX + dir * step;
-            int lo = 40, hi = (int) GW - 40;        // cerca del borde, la vista sigue al cursor
+            int lo = 40, hi = (int) GW - 40;        // cerca del borde, la vista sigue al cursor · near the edge, the view follows the cursor
             if (n < lo || n > hi) {
                 int keep = Math.max(lo, Math.min(hi, n));
                 cx += (n - keep) * scale;
@@ -256,7 +272,7 @@ public final class GraficaScreen extends Screen {
         Cell c = cur();
         if (c.tokens.size() >= 80) { app.click.edge(); return; }
         int k = sel;
-        if (k == K_NEXT) {                           // «→»: al denominador, o fuera de la fracción
+        if (k == K_NEXT) {                           // «→»: al denominador, o fuera de la fracción · «→»: to the denominator, or out of the fraction
             int st = fracState(c.tokens);
             if (st == 0) { app.click.edge(); app.toast("«→» sirve dentro de una fracción"); return; }
             k = st == 1 ? K_NEXT : K_CLOSE;
@@ -281,7 +297,7 @@ public final class GraficaScreen extends Screen {
         return false;
     }
 
-    /** ⏭ / ⏮: escribiendo, saltan de categoría; en traza, acercan y alejan. */
+    /** ⏭ / ⏮: escribiendo, saltan de categoría; en traza, acercan y alejan. · ⏭ / ⏮: while typing, jump category; while tracing, zoom in and out. */
     @Override public boolean onPrevNext(int dir) {
         if (trace) { zoom(dir > 0, cx + (traceX - GW / 2) * scale); return true; }
         int cat = Integer.parseInt(KEYS[sel][0]);
@@ -307,7 +323,7 @@ public final class GraficaScreen extends Screen {
     }
 
     @Override public boolean onPlay() {
-        if (cur().kind != EXPLICIT) return false;    // sin curva, ⏯ sigue siendo la música
+        if (cur().kind != EXPLICIT) return false;    // sin curva, ⏯ sigue siendo la música · with no curve, ⏯ is still the music
         trace = !trace;
         if (trace) { traceX = (int) (GW / 2); follow(); }
         app.click.step(0);
@@ -315,7 +331,7 @@ public final class GraficaScreen extends Screen {
         return true;
     }
 
-    /** El punto de la traza siempre a la vista: la vista sube o baja lo justo. */
+    /** El punto de la traza siempre a la vista: la vista sube o baja lo justo. · The trace point always visible: the view moves up or down just enough. */
     private void follow() {
         Cell c = cur();
         if (c.kind != EXPLICIT) return;
@@ -352,7 +368,7 @@ public final class GraficaScreen extends Screen {
 
     private boolean viewMoved() { return cx != 0 || cy != 0 || Math.abs(scale - 20.0 / GW) > 1e-12; }
 
-    /** Menú del centro mantenido: solo lo que tiene sentido ahora. */
+    /** Menú del centro mantenido: solo lo que tiene sentido ahora. · Held-center menu: only what makes sense now. */
     @Override public List<MenuItem> menu() {
         List<MenuItem> m = new ArrayList<>();
         if (trace) {
@@ -405,7 +421,7 @@ public final class GraficaScreen extends Screen {
         return m;
     }
 
-    // --- Curvas -------------------------------------------------------------------
+    // --- Curvas · Curves ------------------------------------------------------------------
     private void sample() {
         dirty = false;
         for (Cell c : cells) {
@@ -425,14 +441,14 @@ public final class GraficaScreen extends Screen {
             c.ys[px] = Double.isNaN(y) || Double.isInfinite(y) ? Float.NaN : py;
             if (Float.isNaN(c.ys[px]) || Math.abs(py) > 1e5) { pen = false; continue; }
             float cl = Math.max(-GH, Math.min(GH * 2, py));
-            if (pen && Math.abs(cl - last) > GH * 1.5) pen = false;   // asíntota: se corta
+            if (pen && Math.abs(cl - last) > GH * 1.5) pen = false;   // asíntota: se corta · asymptote: cut
             if (pen) c.path.lineTo(GX + px, GY + cl); else c.path.moveTo(GX + px, GY + cl);
             pen = true;
             last = cl;
         }
     }
 
-    /** Cuadrados que marchan sobre una rejilla de 4 px: segmentos donde F cambia de signo. */
+    /** Cuadrados que marchan sobre una rejilla de 4 px: segmentos donde F cambia de signo. · Marching squares on a 4 px grid: segments where F changes sign. */
     private void sampleImplicit(Cell c) {
         for (int j = 0; j < NY; j++) {
             double y = cy + (GH / 2 - j * GRID) * scale;
@@ -450,7 +466,7 @@ public final class GraficaScreen extends Screen {
                 int code = (a > 0 ? 1 : 0) | (b > 0 ? 2 : 0) | (e > 0 ? 4 : 0) | (d > 0 ? 8 : 0);
                 if (code == 0 || code == 15) continue;
                 float x0 = GX + i * GRID, y0 = GY + j * GRID;
-                // Puntos de corte en los cuatro lados (arriba, derecha, abajo, izquierda).
+                // Puntos de corte en los cuatro lados (arriba, derecha, abajo, izquierda). · Intersection points on the four sides (top, right, bottom, left).
                 float tx = x0 + GRID * frac(a, b), ty = y0;
                 float rx = x0 + GRID, ry = y0 + GRID * frac(b, e);
                 float bx = x0 + GRID * frac(d, e), by = y0 + GRID;
@@ -486,7 +502,7 @@ public final class GraficaScreen extends Screen {
         return 10 * p;
     }
 
-    // --- Dibujo -------------------------------------------------------------------
+    // --- Dibujo · Drawing ------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         Look.drawWallpaper(c, 0.55f);
         drawExpression(c);
@@ -504,6 +520,9 @@ public final class GraficaScreen extends Screen {
     /**
      * La función activa con fracciones apiladas (numerador arriba, raya,
      * denominador abajo). Si no cabe, se desplaza para que se vea el final.
+     *
+     * The active function with stacked fractions (numerator above, bar,
+     * denominator below). If it does not fit, it shifts so the end is visible.
      */
     private void drawExpression(Canvas c) {
         Cell cell = cur();
@@ -520,7 +539,7 @@ public final class GraficaScreen extends Screen {
             c.drawText("y =", x0, 42, Look.text);
             x0 += 34;
         }
-        // Lado derecho: error, valor o «⏯ traza», y la posición en la lista.
+        // Lado derecho: error, valor o «⏯ traza», y la posición en la lista. · Right side: error, value or «⏯ traza», and the position in the list.
         String side = cell.kind == ERROR ? cell.error : cell.kind == VALUE ? "= " + fmt(cell.value)
                 : cell.kind == EXPLICIT ? L.t("⏯ traza") : cell.kind == IMPLICIT ? L.t("ecuación") : "";
         if (cells.size() > 1) side = side + (side.isEmpty() ? "" : "  ·  ") + (active + 1) + "/" + cells.size();
@@ -535,7 +554,7 @@ public final class GraficaScreen extends Screen {
         c.clipRect(x0, 12, x0 + max, 60);
         float shift = Math.max(0, total - max + 6);
         float end = layout(c, cell.tokens, x0 - shift, 0);
-        // Cursor al final, a la altura de donde se escribe (numerador, denominador o línea).
+        // Cursor al final, a la altura de donde se escribe (numerador, denominador o línea). · Cursor at the end, at the height where you type (numerator, denominator or line).
         int st = fracState(cell.tokens);
         p.setColor(cell.color);
         if (st == 0) c.drawRect(end + 2, 24, end + 4, 48, p);
@@ -549,6 +568,9 @@ public final class GraficaScreen extends Screen {
     /**
      * Mide (canvas null) o dibuja la expresión desde x; devuelve el x final.
      * Fracción de nivel 0: apilada con letra de 14; las anidadas, en línea.
+     *
+     * Measures (canvas null) or draws the expression from x; returns the final x.
+     * Level-0 fraction: stacked with 14 pt text; nested ones inline.
      */
     private float layout(Canvas c, List<Integer> toks, float x, int ignored) {
         ink.setTypeface(Look.semibold);
@@ -556,7 +578,7 @@ public final class GraficaScreen extends Screen {
         while (i < n) {
             int k = toks.get(i);
             if (k == K_FRAC) {
-                // Junta numerador y denominador (con anidadas en línea).
+                // Junta numerador y denominador (con anidadas en línea). · Joins numerator and denominator (with nested ones inline).
                 StringBuilder num = new StringBuilder(), den = new StringBuilder();
                 int depth = 0, part = 1;
                 i++;
@@ -579,13 +601,13 @@ public final class GraficaScreen extends Screen {
                     Look.fill.setColor(Look.CREAM_2);
                     c.drawRect(x + 2, 35, x + w - 2, 36.5f, Look.fill);
                 }
-                // Si la fracción sigue abierta, el cursor va tras su parte en curso.
+                // Si la fracción sigue abierta, el cursor va tras su parte en curso. · If the fraction is still open, the cursor goes after its current part.
                 if (part != 3) cursorX = part == 1 ? x + (w + nw) / 2 : x + (w + dw) / 2;
                 x += w + 2;
                 continue;
             }
             String s = k == K_CLOSE ? ")" : k == K_NEXT ? ")/(" : KEYS[k][2];
-            ink.setTextSize(20);                 // «²» ya es un superíndice: mismo tamaño y línea
+            ink.setTextSize(20);                 // «²» ya es un superíndice: mismo tamaño y línea · «²» is already a superscript: same size and line
             if (c != null) {
                 ink.setColor(Look.CREAM);
                 c.drawText(s, x, 43, ink);
@@ -642,7 +664,7 @@ public final class GraficaScreen extends Screen {
             if (py < GY + 12 || py > GY + GH - 6) continue;
             c.drawText(fmt(gy), lx, py - 3, Look.text);
         }
-        // Curvas: las otras, finas; la activa encima, con halo.
+        // Curvas: las otras, finas; la activa encima, con halo. · Curves: the others thin; the active one on top, with a halo.
         for (int i = 0; i < cells.size(); i++) {
             Cell cell = cells.get(i);
             if (i == active || (cell.kind != EXPLICIT && cell.kind != IMPLICIT)) continue;
@@ -689,6 +711,9 @@ public final class GraficaScreen extends Screen {
     /**
      * Teclado por categorías: a la izquierda las pestañas (la actual,
      * resaltada); a la derecha la tira, con la tecla elegida bajo la lente.
+     *
+     * Category keyboard: tabs on the left (the current one highlighted); on the
+     * right the strip, with the chosen key under the lens.
      */
     private void drawStrip(Canvas c) {
         Look.drawPanel(c, 8, STRIP_Y - 10, 464, 58, 26, 0.6f, false);
@@ -715,7 +740,7 @@ public final class GraficaScreen extends Screen {
             int a = (int) (255 * Math.max(0.15f, 1f - d));
             String lbl = KEYS[i][1];
             boolean otherCat = !KEYS[i][0].equals(KEYS[sel][0]);
-            if (otherCat) a = a * 2 / 5;                 // otra categoría: más tenue
+            if (otherCat) a = a * 2 / 5;                 // otra categoría: más tenue · another category: dimmer
             Look.text(k == 0 ? Look.semibold : Look.medium, lbl.length() > 2 ? 14 : 19, (a << 24) | 0xFCF9F5);
             Look.drawTextCentered(c, lbl, x, STRIP_Y + 27, CELL - 2);
         }

@@ -16,6 +16,10 @@ import app.liquidy1.LiquidActivity;
  * Mantiene el proceso en primer plano mientras suena música, para que el
  * sistema no lo cierre con la pantalla apagada. El Y1 no muestra
  * notificaciones; la del servicio solo existe porque Android la exige.
+ *
+ * Keeps the process in the foreground while music plays, so the system does not
+ * kill it with the screen off. The Y1 shows no notifications; the service
+ * notification only exists because Android requires it.
  */
 public final class KeepAliveService extends Service {
     private static final int ID = 1;

@@ -34,18 +34,31 @@ import app.liquidy1.ui.Motion;
  * la letra vuelve a seguir la canción y la rueda vuelve a ser el volumen. Sin marcas: el centro activa el desplazamiento libre
  * de la letra (sin salto); otro centro o ↩ lo deja.
  * ↩ (sin elegir) vuelve a Now Playing; ⏮ ⏭ cambian de canción como siempre.
+ *
+ * Full-screen lyrics (Now Playing → center → Letras), over the blurred cover.
+ *
+ * As in Now Playing, the wheel is the volume and the playback bar is below.
+ * Synced lyrics (.lrc with marks) follow the song: the playing line is centered.
+ *
+ * Choosing a line only on center press: a lens appears over the playing line and
+ * the wheel moves it (with the minute it leads to in the footer); each center
+ * seeks there in the song and keeps choosing. Only ↩ exits: then the lyrics
+ * follow the song again and the wheel is the volume again. Without marks: the
+ * center enables free scrolling of the lyrics (no seek); another center or ↩
+ * leaves it.
+ * ↩ (without choosing) returns to Now Playing; ⏮ ⏭ change tracks as usual.
  */
 public final class LyricsScreen extends Screen implements Player.Listener {
     private static final int SIZE = 20, ROW = 26, GAP = 12, WIDTH = 420, X = 30, CENTER_Y = 186;
 
     private long trackId = Long.MIN_VALUE;
     private Lyrics lyrics;
-    private final List<String[]> rows = new ArrayList<>();   // filas de cada línea, ya partidas
-    private float[] tops = new float[0];                     // y de cada línea dentro del texto
+    private final List<String[]> rows = new ArrayList<>();   // filas de cada línea, ya partidas · rows of each line, already split
+    private float[] tops = new float[0];                     // y de cada línea dentro del texto · y of each line inside the text
     private float[] heights = new float[0];
 
     private boolean browsing;
-    private int sel;                       // línea elegida (o la primera visible, sin marcas)
+    private int sel;                       // línea elegida (o la primera visible, sin marcas) · chosen line (or the first visible, without marks)
     private final Anim scroll = new Anim(0);
 
     public LyricsScreen(LiquidActivity app) { super(app, "Letra"); }
@@ -55,7 +68,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
     @Override public void onPlayer() { invalidate(); }
 
 
-    /** Relee si cambió la canción; parte las líneas largas en filas de WIDTH px. */
+    /** Relee si cambió la canción; parte las líneas largas en filas de WIDTH px. · Re-reads if the track changed; splits long lines into WIDTH px rows. */
     private void load(Track t) {
         long id = t == null ? Long.MIN_VALUE : t.id;
         if (id == trackId) return;
@@ -88,10 +101,10 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         scroll.snap(target(focus()));
     }
 
-    /** La línea que suena ahora (0 antes de la primera). */
+    /** La línea que suena ahora (0 antes de la primera). · The line playing now (0 before the first). */
     private int focus0() { return Math.max(0, lyrics.lineAt(app.player.position())); }
 
-    /** Línea que va al centro: la elegida al explorar; si no, la que suena. */
+    /** Línea que va al centro: la elegida al explorar; si no, la que suena. · Line that goes to the center: the chosen one while browsing; otherwise the playing one. */
     private int focus() {
         if (lyrics == null) return 0;
         if (browsing || !lyrics.synced()) return sel;
@@ -103,7 +116,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         return tops[i] + heights[i] / 2f;
     }
 
-    // --- Entrada ----------------------------------------------------------------
+    // --- Entrada · Input ------------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) {
         if (lyrics == null || !browsing) { volume(dir); return; }
         int n = lyrics.lines.size();
@@ -115,7 +128,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         invalidate();
     }
 
-    /** Volumen con la rueda, igual que en Now Playing (cápsula y estirón en el tope). */
+    /** Volumen con la rueda, igual que en Now Playing (cápsula y estirón en el tope). · Volume with the wheel, same as Now Playing (pill and stretch at max). */
     private void volume(int dir) {
         android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
         int s = android.media.AudioManager.STREAM_MUSIC;
@@ -129,7 +142,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
 
     @Override public void onCenter() {
         if (lyrics == null) { app.click.edge(); return; }
-        if (!browsing) {                   // primer centro: elegir línea (o leer libre, sin marcas)
+        if (!browsing) {                   // primer centro: elegir línea (o leer libre, sin marcas) · first center: choose line (or free read, without marks)
             browsing = true;
             if (lyrics.synced()) {
                 sel = focus0();
@@ -141,17 +154,17 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         if (!lyrics.synced()) { browsing = false; app.click.step(0); invalidate(); return; }
         app.player.seekTo((int) lyrics.times[sel]);
         if (!app.player.playing) app.player.resume();
-        // Se queda eligiendo: la rueda sigue moviendo líneas hasta salir con ↩.
+        // Se queda eligiendo: la rueda sigue moviendo líneas hasta salir con ↩. · It keeps choosing: the wheel keeps moving lines until ↩ exits.
         app.click.step(0);
         invalidate();
     }
 
     @Override public boolean onBack() {
-        if (browsing) { browsing = false; invalidate(); return true; }   // ↩: la rueda vuelve a ser el volumen
+        if (browsing) { browsing = false; invalidate(); return true; }   // ↩: la rueda vuelve a ser el volumen · ↩: the wheel is the volume again
         return false;
     }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         Player p = app.player;
         Track t = p.current();
@@ -160,9 +173,9 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         Library.Album a = t == null ? null : Library.get().albumById.get(t.albumId);
         Bitmap bd = a == null ? null : Backdrop.get(a, this);
         if (bd != null) c.drawBitmap(bd, 0, 0, null); else Look.drawWallpaper(c, 0.4f);
-        c.drawColor(0x66000000);           // más oscuro que Now Playing: aquí se lee
+        c.drawColor(0x66000000);           // más oscuro que Now Playing: aquí se lee · darker than Now Playing: here you read
 
-        // Cabecera: hora, canción y artista.
+        // Cabecera: hora, canción y artista. · Header: clock, track and artist.
         Look.text(Look.semibold, 15, Look.CREAM);
         c.drawText(Look.clock(), 28, 28, Look.text);
         Look.drawBattery(c, 452, 22, Look.CREAM);
@@ -191,7 +204,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
 
         c.save();
         c.clipRect(0, 54, 480, 314);
-        // Lente de la línea elegida al explorar.
+        // Lente de la línea elegida al explorar. · Lens over the chosen line while browsing.
         if (browsing && f < tops.length) {
             float ly = off + tops[f] - 7;
             Look.drawPanel(c, 14, ly, 452, (int) heights[f] + 14, 16, 0.35f, false);
@@ -213,7 +226,7 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         c.restore();
 
         drawProgress(c, p);
-        // Pie: qué hace el centro ahora.
+        // Pie: qué hace el centro ahora. · Footer: what the center does now.
         Look.text(Look.medium, 12, Look.CREAM_2);
         String hint;
         if (!lyrics.synced()) hint = browsing ? "Gira para leer · centro: listo" : "Centro: desplazar la letra";
@@ -222,12 +235,12 @@ public final class LyricsScreen extends Screen implements Player.Listener {
         Look.drawTextCentered(c, hint, 240, 344, 300);
 
         if (scroll.running()) postInvalidateOnAnimation();
-        else if (p.playing && !app.isSleeping()) postInvalidateDelayed(250);   // línea que suena y barra
+        else if (p.playing && !app.isSleeping()) postInvalidateDelayed(250);   // línea que suena y barra · playing line and bar
     }
 
     private final android.graphics.RectF bar = new android.graphics.RectF();
 
-    /** Barra de reproducción como la de Now Playing, con los tiempos a los lados. */
+    /** Barra de reproducción como la de Now Playing, con los tiempos a los lados. · Playback bar like Now Playing's, with times on the sides. */
     private void drawProgress(Canvas c, Player p) {
         if (p.current() == null) return;
         int pos = p.position(), dur = Math.max(1, p.duration());

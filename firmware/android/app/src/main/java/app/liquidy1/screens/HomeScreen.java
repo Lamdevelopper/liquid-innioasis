@@ -18,6 +18,9 @@ import app.liquidy1.ui.Tiles;
 /**
  * Home de siete filas fijas, siempre en el mismo sitio: se usa a ciegas.
  * Sin título: la hora ocupa su lugar. A la derecha, vista previa viva.
+ *
+ * Home with seven fixed rows, always in the same place: used blind. No title:
+ * the clock takes its place. On the right, a live preview.
  */
 public final class HomeScreen extends ListScreen {
 
@@ -91,7 +94,7 @@ public final class HomeScreen extends ListScreen {
                 }));
     }
 
-    /** Home: el icono grande va sin baldosa, solo el glifo sobre el fondo. */
+    /** Home: el icono grande va sin baldosa, solo el glifo sobre el fondo. · Home: the large icon has no tile, just the glyph over the background. */
     @Override public void drawTile(Canvas c, String icon, String label) {
         float cx = 348, cy = 170;
         Tiles.init(app);
@@ -138,7 +141,7 @@ public final class HomeScreen extends ListScreen {
         Look.text.clearShadowLayer();
     }
 
-    /** Mosaico de cuatro carátulas: lo reciente primero. */
+    /** Mosaico de cuatro carátulas: lo reciente primero. · Mosaic of four covers: recent first. */
     private void drawMosaic(Canvas c) {
         Library lib = Library.get();
         List<Library.Album> pick = new ArrayList<>();

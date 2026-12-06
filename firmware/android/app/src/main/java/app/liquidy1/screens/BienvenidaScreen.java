@@ -22,11 +22,18 @@ import app.liquidy1.ui.Look;
  * de un iPhone. El centro avanza, ↩ retrocede y la rueda elige el idioma en la
  * primera. Se muestra una sola vez (Prefs «bienvenida»); se repite desde
  * Ajustes → Sistema → «Ver la bienvenida».
+ *
+ * First launch after a clean install: language and just enough to use the Y1
+ * blind (wheel, center, ↩, ⋯ menu, Control Center, return to the original
+ * software and how to load music). One idea per page, like iPhone setup. Center
+ * advances, ↩ goes back and the wheel picks the language on the first page.
+ * Shown only once (Prefs «bienvenida»); repeatable from Ajustes → Sistema →
+ * «Ver la bienvenida».
  */
 public final class BienvenidaScreen extends Screen {
     public static final String KEY = "bienvenida";
 
-    /** Pendiente solo en una instalación nueva: quien ya usaba Liquid (con ajustes guardados) no la ve. */
+    /** Pendiente solo en una instalación nueva: quien ya usaba Liquid (con ajustes guardados) no la ve. · Pending only on a new install: anyone already using Liquid (with saved settings) does not see it. */
     public static boolean pending() {
         if (Prefs.bool(KEY, false)) return false;
         if (Prefs.raw().getAll().size() > 3) { Prefs.put(KEY, true); return false; }
@@ -52,7 +59,7 @@ public final class BienvenidaScreen extends Screen {
     private static final String[] ICONS = {null, "c", "list", "sliders", "repeat", "note"};
 
     private int page;
-    private int lang;                      // 0 Español, 1 English
+    private int lang;                      // 0 Español, 1 English · 0 Spanish, 1 English
     private final Anim pageA = new Anim(1);
     private final app.liquidy1.ui.Spring langLens = new app.liquidy1.ui.Spring(0, 0.74f, 0.26f);
     private StaticLayout body;
@@ -65,7 +72,7 @@ public final class BienvenidaScreen extends Screen {
         langLens.snap(lang);
     }
 
-    @Override public boolean isHome() { return true; }   // no se sale con ↩ en la primera página
+    @Override public boolean isHome() { return true; }   // no se sale con ↩ en la primera página · ↩ does not leave on the first page
 
     @Override public void onWheel(int dir, int speed) {
         if (page != 0) { app.click.edge(); return; }
@@ -114,7 +121,7 @@ public final class BienvenidaScreen extends Screen {
         else drawPage(c, en);
         c.restoreToCount(save);
 
-        // Puntos de página y la pista de abajo.
+        // Puntos de página y la pista de abajo. · Page dots and the hint below.
         Paint pt = Look.fill;
         pt.setShader(null);
         pt.setStyle(Paint.Style.FILL);
@@ -135,7 +142,7 @@ public final class BienvenidaScreen extends Screen {
         Look.text.setTextAlign(Paint.Align.CENTER);
         c.drawText(en ? "Choose a language with the wheel" : "Elige el idioma con la rueda", 240, 120, Look.text);
         Look.text.setTextAlign(old);
-        // Dos cápsulas; una gota de vidrio se desliza a la elegida.
+        // Dos cápsulas; una gota de vidrio se desliza a la elegida. · Two pills; a glass drop slides to the chosen one.
         float y = 150, w = 300, h = 52, x = 90;
         Look.drawPanel(c, x, y, (int) w, (int) (2 * h + 12), 26, 0.4f, false);
         float ly = y + 6 + langLens.get() * (h + 0);

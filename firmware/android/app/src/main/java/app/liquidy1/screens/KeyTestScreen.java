@@ -18,7 +18,11 @@ import app.liquidy1.ui.Look;
 /**
  * Fase 0 · Prueba de botones: muestra el código de tecla, el escáner y el
  * dispositivo de cada pulsación, y cómo la entiende Liquid Y1. Lo guarda en
- * /Liquid/teclas.txt para pasarlo a APRENDIZAJES.md. ↩ mantenido sale.
+ * /Liquid/keys.txt para revisarlo después. ↩ mantenido sale.
+ *
+ * Phase 0 · Button test: shows the key code, scancode and device of each press,
+ * and how Liquid Y1 understands it. Saves it to /Liquid/keys.txt for later
+ * review. Held ↩ exits.
  */
 public final class KeyTestScreen extends Screen implements KeyRouter.RawSpy {
     private final List<String> log = new ArrayList<>();
@@ -31,7 +35,7 @@ public final class KeyTestScreen extends Screen implements KeyRouter.RawSpy {
 
     @Override public void onHidden() { app.keys.setSpy(null); }
 
-    @Override public boolean onBack() { return true; }        // ↩ corto se registra, no sale
+    @Override public boolean onBack() { return true; }        /** ↩ corto se registra, no sale · short ↩ is logged, it does not exit */
 
     @Override public boolean onPrevNext(int dir) { return true; }
 
@@ -52,7 +56,7 @@ public final class KeyTestScreen extends Screen implements KeyRouter.RawSpy {
         try {
             File dir = new File(Environment.getExternalStorageDirectory(), "Liquid");
             if (!dir.exists() && !dir.mkdirs()) return;
-            FileWriter w = new FileWriter(new File(dir, "teclas.txt"), true);
+            FileWriter w = new FileWriter(new File(dir, "keys.txt"), true);
             w.write(System.currentTimeMillis() + " " + line + "\n");
             w.close();
         } catch (Exception ignored) {}
@@ -64,7 +68,7 @@ public final class KeyTestScreen extends Screen implements KeyRouter.RawSpy {
         Look.text(Look.semibold, 16, Look.CREAM);
         Look.drawTextCentered(c, title, 240, 27, 300);
         Look.text(Look.medium, 13, Look.CREAM_2);
-        Look.drawTextCentered(c, "Pulsa y gira todo · mantén ↩ para salir · se guarda en /Liquid/teclas.txt", 240, 50, 440);
+        Look.drawTextCentered(c, "Pulsa y gira todo · mantén ↩ para salir · se guarda en /Liquid/keys.txt", 240, 50, 440);
         if (log.isEmpty()) {
             Look.text(Look.medium, 16, Look.CREAM);
             Look.drawTextCentered(c, "Esperando una tecla…", 240, 180, 400);

@@ -30,22 +30,37 @@ import app.liquidy1.screens.ListScreen;
  *
  * Baja desde arriba en 280 ms con la curva de cajón y el fondo se atenúa
  * al 60 %; se cierra por el mismo camino en 200 ms. Interrumpible.
+ *
+ * Control Center: what you change while listening, one gesture away. Lock,
+ * flashlight, timer and brightness at the top; Bluetooth and Sound; below,
+ * what is playing. The wheel moves focus, center acts, ↩ closes.
+ *
+ * As in the reference (iPod with Liquid Glass): no title or panel; controls
+ * float over the barely dimmed wallpaper, with the clock and date at the top
+ * left.
+ *
+ * It slides down from the top in 280 ms with the drawer curve and the
+ * background dims to 60%; it closes the same way in 200 ms. Interruptible.
  */
 public final class ControlCenter extends View {
     private static final float DIM = 0.18f;
-    private static final int TINT = 0x2E0C0F16;   // 18 % de ahumado; crece solo sobre lo claro
-    private static final int TINT_LIGHT = 0x66F4F6FA;   // vidrio claro, sobre fondos claros
-    private static final int TINT_VERY = 0x335C626C;    // fondo muy claro: vidrio apenas más oscuro que él
+    private static final int TINT = 0x2E0C0F16;   // 18 % de ahumado; crece solo sobre lo claro · 18% smoked; grows only over light areas
+    private static final int TINT_LIGHT = 0x66F4F6FA;   // vidrio claro, sobre fondos claros · clear glass, over light backgrounds
+    private static final int TINT_VERY = 0x335C626C;    // fondo muy claro: vidrio apenas más oscuro que él · very light background: glass barely darker than it
     private static final boolean[] veryLight = new boolean[8];
     private static final float VERY_AT = 0.74f;
 
     // Vidrio adaptable (como Liquid Glass): cada control mira la luminosidad de lo que
     // tiene detrás al hornearse. Claro → vidrio claro y tinta oscura; oscuro → ahumado y crema.
     // Índices: 0-3 botones redondos, BT, SOUND, MINI; [7] la barra de estado.
+    //
+    // Adaptive glass (like Liquid Glass): each control looks at the brightness of what
+    // is behind it when baked. Light → clear glass and dark ink; dark → smoked and cream.
+    // Indices: 0-3 round buttons, BT, SOUND, MINI; [7] the status bar.
     private static final boolean[] light = new boolean[8];
-    private static final float LIGHT_AT = 0.52f;   // medido sobre el fondo ya atenuado (DIM)
+    private static final float LIGHT_AT = 0.52f;   // medido sobre el fondo ya atenuado (DIM) · measured over the already dimmed background (DIM)
 
-    /** Luminosidad media (0…1) de un rectángulo, muestreando cada 3 px. */
+    /** Luminosidad media (0…1) de un rectángulo, muestreando cada 3 px. · Average brightness (0…1) of a rectangle, sampling every 3 px. */
     private static float lum(int[] px, int W, float x, float y, float w, float h) {
         long sum = 0; int n = 0;
         for (int yy = (int) y; yy < y + h; yy += 3) for (int xx = (int) x; xx < x + w; xx += 3) {
@@ -57,12 +72,12 @@ public final class ControlCenter extends View {
     }
 
     private static int ink(int i) { return light[i] ? Look.INK : Look.CREAM; }
-    private static int ink2(int i) { return light[i] ? Look.INK_2 : Look.CREAM_2; }   // atenuación del fondo: se ve el paisaje, como en la referencia
+    private static int ink2(int i) { return light[i] ? Look.INK_2 : Look.CREAM_2; }   // atenuación del fondo: se ve el paisaje, como en la referencia · background dim: the landscape shows, as in the reference
     public static final int LOCK = 0, LIGHT = 1, TIMER = 2, BRIGHT = 3, BT = 4, SOUND = 5, MINI = 6;
     private static final int[] TIMERS = {0, 15, 30, 45, 60};
     private static final int[] BRIGHTS = {25, 50, 75, 100};
 
-    // Geometría (480 × 360). Botones redondos de 80 px; cápsulas de 62; reproductor de 104.
+    // Geometría (480 × 360). Botones redondos de 80 px; cápsulas de 62; reproductor de 104. · Geometry (480 × 360). 80 px round buttons; 62 px pills; 104 px player.
     private static final float RB = 40, RB_Y = 92;
     private static final float CAP_Y = 160, CAP_H = 62, CAP_W = 212, CAP_L = 22, CAP_R2 = 246;
     private static final float MINI_Y = 236, MINI_H = 104, MINI_W = 436, MINI_R = 34;
@@ -81,11 +96,16 @@ public final class ControlCenter extends View {
         postDelayed(new Runnable() { @Override public void run() { bake(); } }, 1500);
     }
 
-    // --- Vidrio horneado ------------------------------------------------------
+    // --- Vidrio horneado · Baked glass ----------------------------------------------
     // Fondo, panel y botones no se mueven: se hornean una vez con refracción
     // real píxel a píxel (GlassBake) en un hilo aparte, y abrir el Centro de
     // control es un solo drawBitmap. Se rehace si cambia el fondo de pantalla.
     // Mientras no está, se dibuja como antes (vectorial y plano).
+    //
+    // Background, panel and buttons do not move: baked once with real per-pixel
+    // refraction (GlassBake) on a separate thread, and opening Control Center is a
+    // single drawBitmap. Rebuilt if the wallpaper changes. While it is not ready, it
+    // is drawn as before (vector and flat).
     private static Bitmap base;
     private static String baseKey;
     private static boolean baking;
@@ -99,7 +119,7 @@ public final class ControlCenter extends View {
                 Bitmap b;
                 try {
                     b = bakeBase();
-                } catch (Throwable e) {          // sin memoria: se queda el dibujo plano
+                } catch (Throwable e) {          // sin memoria: se queda el dibujo plano · out of memory: the flat drawing stays
                     android.util.Log.w("ControlCenter", "sin vidrio horneado: " + e);
                     b = null;
                 }
@@ -118,10 +138,10 @@ public final class ControlCenter extends View {
         int W = Look.W, H = Look.H;
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas g = new Canvas(b);
-        // Sin panel: el fondo de pantalla, apenas atenuado, y los controles encima.
+        // Sin panel: el fondo de pantalla, apenas atenuado, y los controles encima. · No panel: the barely dimmed wallpaper, controls on top.
         Look.drawWallpaper(g, DIM);
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        // Sombra de contacto suave bajo cada control.
+        // Sombra de contacto suave bajo cada control. · Soft contact shadow under each control.
         sp.setColor(0x38000000);
         sp.setMaskFilter(new android.graphics.BlurMaskFilter(6, android.graphics.BlurMaskFilter.Blur.NORMAL));
         for (int i = 0; i < 4; i++) g.drawCircle(rbX(i), RB_Y + 2, RB, sp);
@@ -131,11 +151,17 @@ public final class ControlCenter extends View {
         int[] src = GlassBake.pixels(b);
         // El fondo entero, apenas desenfocado (como en la referencia): se reconoce el
         // paisaje, pero pasa a segundo plano y los controles destacan.
+        //
+        // The whole background, slightly blurred (as in the reference): the landscape is
+        // recognizable, but it recedes and the controls stand out.
         for (int k = 0; k < 2; k++) GlassBake.boxBlur(src, W, H, 1);
         b.setPixels(src, 0, W, 0, 0, W, H);
         int[] dst = src.clone();
         // Material «regular» de Apple: lo de detrás, esmerilado y con vibrancia; el canto
         // lo dobla; el tinte es leve y se vuelve más denso solo sobre zonas claras.
+        //
+        // Apple's «regular» material: what is behind, frosted with vibrancy; the edge
+        // bends it; the tint is light and grows denser only over light areas.
         int[] look = GlassBake.frosted(src, W, H, 6);
         for (int i = 0; i < 4; i++) light[i] = lum(look, W, rbX(i) - RB, RB_Y - RB, 2 * RB, 2 * RB) > LIGHT_AT;
         light[BT] = lum(look, W, CAP_L, CAP_Y, CAP_W, CAP_H) > LIGHT_AT;
@@ -162,6 +188,9 @@ public final class ControlCenter extends View {
 
     // Estado del sistema leído al abrir y tras cambiarlo, no en cada cuadro
     // (Bluetooth y audio son llamadas al sistema).
+    //
+    // System state read on open and after changing it, not every frame (Bluetooth
+    // and audio are system calls).
     private String btSub = "";
 
     private void readStatus() {
@@ -177,17 +206,23 @@ public final class ControlCenter extends View {
 
     private boolean covering;
 
-    // --- Foco líquido --------------------------------------------------------
+    // --- Foco líquido · Liquid focus --------------------------------------------------
     // Una sola gota de vidrio viaja de un control al siguiente sobre un muelle
     // (amortiguación 0,74, respuesta 0,26 s) y cambia de forma por el camino
     // (círculo → cápsula → caja): se interpolan el rectángulo, el radio y el
     // velo. Se pasa un pelo y se asienta; refracta lo que tiene debajo.
     // Interrumpible: parte de lo que se ve. Con «Menos movimiento», salta.
+    //
+    // A single glass drop travels from one control to the next on a spring (0.74
+    // damping, 0.26 s response) and changes shape along the way (circle → pill →
+    // box): rectangle, radius and veil are interpolated. It overshoots slightly and
+    // settles; it refracts what is below. Interruptible: starts from what is
+    // visible. With «Menos movimiento», it jumps.
     private final Spring slide = new Spring(1, 0.74f, 0.26f).precision(0.002f);
     private final float[] from = new float[5], to = new float[5], now = new float[5];
     private int prevFocus = -1;
 
-    /** Geometría del foco: izquierda, arriba, derecha, abajo, radio. */
+    /** Geometría del foco: izquierda, arriba, derecha, abajo, radio. · Focus geometry: left, top, right, bottom, radius. */
     private static void geom(int f, float[] o) {
         if (f <= BRIGHT) { float cx = rbX(f); o[0] = cx - RB; o[1] = RB_Y - RB; o[2] = cx + RB; o[3] = RB_Y + RB; o[4] = RB; }
         else if (f == BT) { o[0] = CAP_L; o[1] = CAP_Y; o[2] = CAP_L + CAP_W; o[3] = CAP_Y + CAP_H; o[4] = CAP_H / 2; }
@@ -195,7 +230,7 @@ public final class ControlCenter extends View {
         else { o[0] = CAP_L; o[1] = MINI_Y; o[2] = CAP_L + MINI_W; o[3] = MINI_Y + MINI_H; o[4] = MINI_R; }
     }
 
-    /** Cuánto es «botón redondo» el foco (1) frente a caja (0), para el color. */
+    /** Cuánto es «botón redondo» el foco (1) frente a caja (0), para el color. · How much the focus is «round button» (1) vs box (0), for the color. */
     private static float roundness(int f) { return f <= BRIGHT ? 1f : 0f; }
 
     private void current(float[] o) {
@@ -232,7 +267,7 @@ public final class ControlCenter extends View {
         current(now);
         float t = slide.get(), tc = Math.max(0f, Math.min(1f, t));
         float round = prevFocus < 0 ? roundness(focus) : roundness(prevFocus) + (roundness(focus) - roundness(prevFocus)) * tc;
-        // Botón redondo: disco claro (el icono pasa a tinta). Caja: vidrio que refracta.
+        // Botón redondo: disco claro (el icono pasa a tinta). Caja: vidrio que refracta. · Round button: clear disc (the icon becomes ink). Box: refracting glass.
         int veil = (int) (0x30 + (0xE0 - 0x30) * round);
         float vy = slide.velocity() * (to[1] - from[1]);
         Bitmap back = base != null && base.getWidth() == Look.W ? base : null;
@@ -241,7 +276,7 @@ public final class ControlCenter extends View {
         if (slide.running()) postInvalidateOnAnimation();
     }
 
-    /** Color del icono de un botón redondo: tinta oscura cuando el foco claro lo cubre. */
+    /** Color del icono de un botón redondo: tinta oscura cuando el foco claro lo cubre. · Icon color of a round button: dark ink when the clear focus covers it. */
     private int iconInk(int i) {
         float t = Math.max(0f, Math.min(1f, slide.get()));
         if (i == focus) return mix(ink(i), Look.INK, prevFocus < 0 ? 1f : t);
@@ -252,7 +287,7 @@ public final class ControlCenter extends View {
     public void open() {
         readStatus();
         open = true;
-        Prefs.put("ccUsed", true);   // la pista de primer uso se retira (plan 007)
+        Prefs.put("ccUsed", true);   // la pista de primer uso se retira · the first-use hint is removed
         app.overlay.ccHint(false);
         moveFocus(LOCK, false);
         openA.to(1, Motion.CC_IN, Ease.DRAWER);
@@ -264,7 +299,7 @@ public final class ControlCenter extends View {
         if (!open) return;
         open = false;
         removeCallbacks(reread);
-        if (covering) { covering = false; app.coverScreens(false); }   // antes de que empiece a subir
+        if (covering) { covering = false; app.coverScreens(false); }   // antes de que empiece a subir · before it starts to rise
         openA.to(0, Motion.CC_OUT, Ease.DRAWER);
         invalidate();
     }
@@ -304,7 +339,7 @@ public final class ControlCenter extends View {
                 break;
             }
             case BRIGHT:
-                app.brightnessSheet.openFrom(rbX(BRIGHT), RB_Y);   // brota del botón; el Centro queda debajo
+                app.brightnessSheet.openFrom(rbX(BRIGHT), RB_Y);   // brota del botón; el Centro queda debajo · grows out of the button; the Center stays below
                 break;
             case BT: {
                 BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
@@ -316,11 +351,11 @@ public final class ControlCenter extends View {
                     app.toast("Sin permiso para Bluetooth");
                 }
                 removeCallbacks(reread);
-                postDelayed(reread, 800);   // el cambio de Bluetooth tarda
+                postDelayed(reread, 800);   // el cambio de Bluetooth tarda · the Bluetooth change takes a while
                 break;
             }
             case SOUND:
-                // Brota de la cápsula «Sonido»; el Centro queda debajo. Con el motor Liquid, los perfiles.
+                // Brota de la cápsula «Sonido»; el Centro queda debajo. Con el motor Liquid, los perfiles. · Grows out of the «Sonido» pill; the Center stays below. With the Liquid engine, the profiles.
                 app.eqSheet.openFrom(CAP_R2 + CAP_W / 2, CAP_Y + CAP_H / 2);
                 break;
             case MINI:
@@ -331,7 +366,7 @@ public final class ControlCenter extends View {
         invalidate();
     }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ----------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         float k = openA.get();
         if (k <= 0f) return;
@@ -346,7 +381,7 @@ public final class ControlCenter extends View {
         boolean baked = base != null && Prefs.wallpaper().equals(baseKey);
         if (baked) c.drawBitmap(base, 0, 0, null);
         else { bake(); Look.drawWallpaper(c, DIM); }
-        // Barra de estado de la referencia: hora y fecha a la izquierda, batería a la derecha.
+        // Barra de estado de la referencia: hora y fecha a la izquierda, batería a la derecha. · Reference status bar: clock and date on the left, battery on the right.
         Look.text(Look.semibold, 15, ink(7));
         String clock = Look.clock();
         c.drawText(clock, 22, 28, Look.text);
@@ -354,7 +389,7 @@ public final class ControlCenter extends View {
         Look.text(Look.medium, 15, ink2(7));
         c.drawText(date(), dx, 28, Look.text);
         Look.drawBattery(c, 462, 23, ink(7));
-        // Fondos sin foco; luego el foco líquido; luego iconos y texto encima.
+        // Fondos sin foco; luego el foco líquido; luego iconos y texto encima. · Backgrounds without focus; then the liquid focus; then icons and text on top.
         Player p = app.player;
         Paint pt = Look.fill;
         if (!baked) {
@@ -373,7 +408,7 @@ public final class ControlCenter extends View {
             drawGlassBox(c, CAP_R2, CAP_Y, CAP_W, CAP_H, CAP_H / 2, false);
             drawGlassBox(c, CAP_L, MINI_Y, MINI_W, MINI_H, MINI_R, false);
         }
-        if (p.sleepAt > 0) {                 // temporizador activo: su botón se ilumina
+        if (p.sleepAt > 0) {                 // temporizador activo: su botón se ilumina · timer active: its button lights up
             pt.setShader(null);
             pt.setStyle(Paint.Style.FILL);
             pt.setColor(0x33FFFFFF);
@@ -396,7 +431,7 @@ public final class ControlCenter extends View {
         drawCapsuleContent(c, CAP_R2, CAP_Y, CAP_W, "sliders", "Sonido",
                 Ajustes.liquid() ? Perfiles.nombreActual() : Sound.presetName(), SOUND);
 
-        // Lo que suena: portada, título y artista, y a la derecha la salida de audio.
+        // Lo que suena: portada, título y artista, y a la derecha la salida de audio. · What is playing: cover, title and artist, and on the right the audio output.
         Library.Track t = p.current();
         if (t == null) t = p.lastSaved();
         float my = MINI_Y + MINI_H / 2;
@@ -423,7 +458,7 @@ public final class ControlCenter extends View {
         c.restoreToCount(layer);
     }
 
-    /** «dom 6 dic», en el idioma de la interfaz. */
+    /** «dom 6 dic», en el idioma de la interfaz. · «dom 6 dic», in the UI language. */
     private static String date() {
         return new java.text.SimpleDateFormat("EEE d MMM", L.locale()).format(new java.util.Date());
     }
@@ -442,7 +477,7 @@ public final class ControlCenter extends View {
     }
 
     private void drawCapsuleContent(Canvas c, float x, float y, float w, String icon, String title, String sub, int ctl) {
-        // Como en la referencia: icono a la izquierda, sin divisor; título y estado.
+        // Como en la referencia: icono a la izquierda, sin divisor; título y estado. · As in the reference: icon on the left, no divider; title and state.
         float cy = y + CAP_H / 2;
         Icons.draw(c, icon, x + 20, cy - 12, 24, ink(ctl));
         Look.text(Look.semibold, 16, ink(ctl));

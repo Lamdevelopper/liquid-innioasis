@@ -14,11 +14,25 @@ package app.liquidy1.screens;
  * Con y se dibujan ecuaciones implícitas: x² + y² = 25 se evalúa como
  * F(x, y) = izquierda − derecha y se traza donde F cambia de signo.
  * Ángulos en radianes. Lo que no tiene sentido da NaN (se corta la curva).
+ *
+ * Graphing calculator expressions: compiled once into a tree and evaluated
+ * thousands of times (once per graph column) without allocating.
+ *
+ * Grammar (recursive descent, with implicit multiplication: 2x, 3(x+1), 2sin(x)):
+ *   sum     := product (('+' | '-') product)*
+ *   product := unary (('*' | '/' | implicit) unary)*
+ *   unary   := '-' unary | power
+ *   power   := atom ('^' unary)?          (right-associative: 2^3^2 = 2^9)
+ *   atom    := number | x | y | pi | e | function '(' sum ')' | '(' sum ')'
+ * Functions: sin cos tan asin acos atan sqrt log (base 10) ln abs.
+ * With y, implicit equations are drawn: x² + y² = 25 is evaluated as
+ * F(x, y) = left − right and traced where F changes sign.
+ * Angles in radians. Anything meaningless yields NaN (the curve is cut).
  */
 public final class Expr {
     private Expr() {}
 
-    /** Error de escritura, con el mensaje para la pantalla. */
+    /** Error de escritura, con el mensaje para la pantalla. · Typing error, with the message for the screen. */
     public static final class Error extends Exception {
         Error(String m) { super(m); }
     }
@@ -29,7 +43,7 @@ public final class Expr {
         public final double eval(double x) { return eval(x, 0); }
     }
 
-    /** a − b: el lado izquierdo menos el derecho de una ecuación. */
+    /** a − b: el lado izquierdo menos el derecho de una ecuación. · a − b: the left side minus the right side of an equation. */
     public static Node sub(Node a, Node b) { return new Bin('-', a, b); }
 
     private static final class Num extends Node {
@@ -91,7 +105,7 @@ public final class Expr {
 
     private static final String[] FNS = {"sin", "cos", "tan", "asin", "acos", "atan", "sqrt", "log", "ln", "abs"};
 
-    /** Compila; usa x como variable. */
+    /** Compila; usa x como variable. · Compiles; uses x as the variable. */
     public static Node parse(String s) throws Error {
         P p = new P(s);
         Node n = p.sum();
@@ -100,7 +114,7 @@ public final class Expr {
         return n;
     }
 
-    /** ¿Usa x? (para decidir si se dibuja o solo se calcula). */
+    /** ¿Usa x? (para decidir si se dibuja o solo se calcula). · Does it use x? (to decide whether to draw it or only compute it). */
     public static boolean usesX(String s) {
         for (int i = 0; i < s.length(); i++) {
             if (s.charAt(i) != 'x') continue;
@@ -139,7 +153,7 @@ public final class Expr {
             while (true) {
                 if (eat('*')) n = new Bin('*', n, unary());
                 else if (eat('/')) n = new Bin('/', n, unary());
-                else if (startsAtom()) n = new Bin('*', n, unary());   // 2x, 3(x+1), 2sin(x)
+                else if (startsAtom()) n = new Bin('*', n, unary());   // 2x, 3(x+1), 2sin(x) · 2x, 3(x+1), 2sin(x)
                 else return n;
             }
         }

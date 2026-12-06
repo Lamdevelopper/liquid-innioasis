@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-// Los recursos salen de la misma fuente que el tema: fondos y tipografía del repositorio.
+// Los recursos salen de la misma fuente que el tema: fondos y tipografía del repositorio. · Resources come from the same source as the theme: backgrounds and typography from the repository.
 def repo = rootProject.projectDir.parentFile.parentFile
 def generatedAssets = layout.buildDirectory.dir('generated/liquidAssets')
 
@@ -12,7 +12,7 @@ tasks.register('copyLiquidAssets', Copy) {
         // 01-prisma/escritorio.png -> fondos/prisma.png
         eachFile { f -> f.path = 'fondos/' + f.file.parentFile.name.replaceFirst(/^\d+-/, '') + '.png' }
     }
-    // Fondos generados con IA, que sí se publican: fotos/fondos-ia/nacar.png -> fondos/nacar.png
+    // Fondos generados con IA, que sí se publican: fotos/fondos-ia/nacar.png -> fondos/nacar.png · AI-generated backgrounds, which are published: fotos/fondos-ia/nacar.png -> fondos/nacar.png
     from(new File(repo, 'fotos/fondos-ia')) {
         include '*.png'
         into 'fondos'
@@ -21,7 +21,7 @@ tasks.register('copyLiquidAssets', Copy) {
         include 'InterLG-Medium.ttf', 'Inter-SemiBold.ttf'
         into 'fuentes'
     }
-    // Baldosas de app (plan 017): fotos/componentes/iconos-ios/exportar_firmware.py.
+    // Baldosas de app: fotos/componentes/iconos-ios/exportar_firmware.py. · App tiles: fotos/componentes/iconos-ios/exportar_firmware.py.
     from(new File(repo, 'fotos/componentes/iconos-ios/salida')) {
         include '**/*.png'
         into 'baldosas'
@@ -38,6 +38,9 @@ android {
         applicationId 'app.liquidy1'
         // El Y1 lleva Android 4.2.2. targetSdk 28 deja instalarlo también en
         // emuladores modernos sin almacenamiento con ámbito.
+        //
+        // The Y1 runs Android 4.2.2. targetSdk 28 also lets it install on modern
+        // emulators without scoped storage.
         minSdk 17
         targetSdk 28
         versionCode 1
@@ -51,6 +54,10 @@ android {
     // Firma de las versiones publicadas (rom.zip del Actualizador): el almacén de claves
     // llega por variables de entorno (secretos de GitHub Actions). Sin ellas, la release
     // se firma con la clave de depuración, que vale para probar pero no para publicar.
+    //
+    // Signing for published builds (Updater rom.zip): the keystore comes from environment
+    // variables (GitHub Actions secrets). Without them, the release is signed with the
+    // debug key, which is fine for testing but not for publishing.
     signingConfigs {
         if (System.getenv('LIQUID_KEYSTORE')) {
             publicada {
@@ -75,7 +82,7 @@ android {
     }
 
     lint {
-        // targetSdk 28 es a propósito (ver arriba).
+        // targetSdk 28 es a propósito (ver arriba). · targetSdk 28 is on purpose (see above).
         checkReleaseBuilds false
         abortOnError false
     }

@@ -36,30 +36,40 @@ import app.liquidy1.ui.Look;
  * El centro hunde la tarjeta (0,97) y al soltar abre el elemento. ⏮ ⏭ van al
  * primero y al último. Con «Menos movimiento» el foco salta y el contenido
  * entra con un fundido de 120 ms.
+ *
+ * Extras as a vertical carousel, like the reference (iPod with Liquid Glass):
+ * the focused card is clear glass, with the large tile, its colored halo, the
+ * title and two info lines; neighbors carry no card: just tile and name, in the
+ * same column, peeking above and below. On move, the card grows out of the tile
+ * and returns to it. The wheel moves one position per notch and a critically
+ * damped spring (ζ = 1, 0.25 s response) slides the cards and interpolates their
+ * size by distance to center. At the ends, a short 6 px bounce. Center sinks the
+ * card (0.97) and on release opens the item. ⏮ ⏭ go to first and last. With
+ * «Menos movimiento» focus jumps and content enters with a 120 ms fade.
  */
 public final class ExtrasScreen extends Screen {
-    // Resorte (Apple): razón de amortiguación 1,0 y respuesta 0,25 s.
-    private static final float OMEGA = (float) (2 * Math.PI / 0.25);   // 25,133 rad/s
-    private static final float STIFF = OMEGA * OMEGA;                    // 631,65 s⁻²
-    private static final float DAMP = 2 * 1.0f * OMEGA;                  // 50,265 s⁻¹
+    // Resorte (Apple): razón de amortiguación 1,0 y respuesta 0,25 s. · Spring (Apple): 1.0 damping ratio and 0.25 s response.
+    private static final float OMEGA = (float) (2 * Math.PI / 0.25);   // 25,133 rad/s · 25.133 rad/s
+    private static final float STIFF = OMEGA * OMEGA;                    // 631,65 s⁻² · 631.65 s⁻²
+    private static final float DAMP = 2 * 1.0f * OMEGA;                  // 50,265 s⁻¹ · 50.265 s⁻¹
     private static final float SUBSTEP = 1f / 240f;
 
-    // Geometría (480 × 360). Enfocada: 400 × 150, radio 32, centro en y 184.
+    // Geometría (480 × 360). Enfocada: 400 × 150, radio 32, centro en y 184. · Geometry (480 × 360). Focused: 400 × 150, radius 32, center at y 184.
     private static final float FOCUS_W = 400, FOCUS_H = 150, FOCUS_R = 32, FOCUS_L = 40;
-    // Baldosa: 104 px enfocada, 64 px las vecinas; todas centradas en la misma columna.
+    // Baldosa: 104 px enfocada, 64 px las vecinas; todas centradas en la misma columna. · Tile: 104 px focused, 64 px neighbors; all centered in the same column.
     private static final float TILE_BIG = 104, TILE_SMALL = 64, TILE_CX = FOCUS_L + 24 + TILE_BIG / 2;
-    // Centro vertical de cada posición: d = −2, −1, 0, +1, +2 (la de arriba queda cortada, como en la referencia).
+    // Centro vertical de cada posición: d = −2, −1, 0, +1, +2 (la de arriba queda cortada, como en la referencia). · Vertical center of each position: d = −2, −1, 0, +1, +2 (the top one is cut off, as in the reference).
     private static final float[] SLOT_CY = {-58, 62, 184, 306, 426};
     private static final float[] SLOT_A = {0.5f, 1f, 1f, 1f, 0.5f};
 
-    // Rebote en los extremos: 6 px hacia fuera en 90 ms y vuelta en 160 ms.
+    // Rebote en los extremos: 6 px hacia fuera en 90 ms y vuelta en 160 ms. · Bounce at the ends: 6 px outward in 90 ms and back in 160 ms.
     private static final float BUMP_PX = 6;
     private static final long BUMP_OUT = 90, BUMP_BACK = 160;
-    // Pulsación del centro: escala 0,97 en 100 ms.
+    // Pulsación del centro: escala 0,97 en 100 ms. · Center press: 0.97 scale in 100 ms.
     private static final long PRESS_MS = 100;
     private static final long FADE_MS = 120;
 
-    /** Texto que se recalcula al mostrar la pantalla (o mientras corre el cronómetro). */
+    /** Texto que se recalcula al mostrar la pantalla (o mientras corre el cronómetro). · Text recomputed when the screen is shown (or while the stopwatch runs). */
     interface Text { String get(); }
 
     static final class Entry {
@@ -67,7 +77,7 @@ public final class ExtrasScreen extends Screen {
         final Text line1, line2;
         final Runnable open;
         String l1 = "", l2 = "";
-        int glow;            // color del halo: el más vivo de la baldosa (0 = sin calcular)
+        int glow;            // color del halo: el más vivo de la baldosa (0 = sin calcular) · halo color: the most vivid in the tile (0 = not computed)
 
         Entry(String name, String icon, String icon1, Text line1, String icon2, Text line2, Runnable open) {
             this.name = name; this.icon = icon;
@@ -131,19 +141,19 @@ public final class ExtrasScreen extends Screen {
         edge.setShader(spec);
     }
 
-    /** Herramienta del firmware de serie: se abre tal cual y ↩ vuelve a Liquid. */
+    /** Herramienta del firmware de serie: se abre tal cual y ↩ vuelve a Liquid. · Stock firmware tool: opens as-is and ↩ returns to Liquid. */
     private static Entry stock(final LiquidActivity app, final String name, String icon, final String component, Text line2) {
         return new Entry(name, icon, "info", () -> "Del firmware de serie", "cal".equals(icon) ? "cal" : "sync", line2,
                 () -> app.openStock(component, name));
     }
 
-    /** «Domingo 22». */
+    /** «Domingo 22». · «Domingo 22». */
     private static String today() {
         String s = new SimpleDateFormat("EEEE d", L.locale()).format(new Date());
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    // --- Entrada ------------------------------------------------------------------
+    // --- Entrada · Input ------------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) { moveTo(sel + dir, speed, dir); }
 
     @Override public boolean onPrevNext(int dir) {
@@ -187,16 +197,16 @@ public final class ExtrasScreen extends Screen {
         pressed = false; pressNow = 0; pressFrom = 0;
     }
 
-    // --- Resorte ------------------------------------------------------------------
-    private boolean running;   // hubo animación en el último cuadro
+    // --- Resorte · Spring -------------------------------------------------------------------
+    private boolean running;   // hubo animación en el último cuadro · there was animation on the last frame
 
     private void animate(boolean kick) {
-        // Solo se reinicia el reloj si estaba parado: en marcha, cada muesca tiraría el tiempo ya transcurrido.
+        // Solo se reinicia el reloj si estaba parado: en marcha, cada muesca tiraría el tiempo ya transcurrido. · The clock is only reset if it was stopped: while running, each notch would throw away the elapsed time.
         if (kick && !running) lastFrame = SystemClock.uptimeMillis();
         postInvalidateOnAnimation();
     }
 
-    /** Avanza el resorte; devuelve true si sigue en movimiento. */
+    /** Avanza el resorte; devuelve true si sigue en movimiento. · Advances the spring; returns true if it is still moving. */
     private boolean step(long now) {
         stepDebt += Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
@@ -210,7 +220,7 @@ public final class ExtrasScreen extends Screen {
         return true;
     }
 
-    /** Desplazamiento del rebote en px (con signo); 0 cuando termina. */
+    /** Desplazamiento del rebote en px (con signo); 0 cuando termina. · Bounce displacement in px (signed); 0 when it ends. */
     private float bump(long now) {
         if (bumpDir == 0) return 0;
         long t = now - bumpAt;
@@ -220,7 +230,7 @@ public final class ExtrasScreen extends Screen {
         return bumpDir * BUMP_PX * k;
     }
 
-    /** 0…1 de hundimiento por la pulsación del centro. */
+    /** 0…1 de hundimiento por la pulsación del centro. · 0…1 sink from the center press. */
     private float press(long now) {
         float to = pressed ? 1f : 0f;
         float t = Math.min(1f, (now - pressAt) / (float) PRESS_MS);
@@ -228,7 +238,7 @@ public final class ExtrasScreen extends Screen {
         return pressNow;
     }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         boolean moving = step(now);
@@ -239,7 +249,7 @@ public final class ExtrasScreen extends Screen {
 
         c.drawBitmap(backdrop(), 0, 0, null);
 
-        // De fuera hacia dentro: la enfocada queda encima.
+        // De fuera hacia dentro: la enfocada queda encima. · From outside in: the focused one stays on top.
         int lo = Math.max(0, (int) Math.floor(pos) - 3), hi = Math.min(entries.size() - 1, (int) Math.ceil(pos) + 3);
         for (int ring = 3; ring >= 0; ring--) {
             for (int i = lo; i <= hi; i++) {
@@ -260,11 +270,11 @@ public final class ExtrasScreen extends Screen {
         else if (clock && !app.isSleeping()) postInvalidateDelayed(100);
     }
 
-    // --- Fondo: el de pantalla difuminado con un degradado, como el de la referencia ---
+    // --- Fondo: el de pantalla difuminado con un degradado, como el de la referencia · Background: the wallpaper blurred with a gradient, as in the reference ---
     private static Bitmap back;
     private static String backKey;
 
-    /** Fondo difuminado + degradado (aire arriba, más denso abajo). Lo refractan las tarjetas. */
+    /** Fondo difuminado + degradado (aire arriba, más denso abajo). Lo refractan las tarjetas. · Blurred background + gradient (air on top, denser below). Cards refract it. */
     private static Bitmap backdrop() {
         String key = Prefs.wallpaper();
         if (back != null && key.equals(backKey)) return back;
@@ -272,12 +282,12 @@ public final class ExtrasScreen extends Screen {
         Canvas g = new Canvas(back);
         g.drawBitmap(Look.blurredWallpaper(), 0, 0, null);
         Paint p = new Paint();
-        // Fondo claro: apenas se oscurece abajo, y el texto pasa a tinta (ink()).
+        // Fondo claro: apenas se oscurece abajo, y el texto pasa a tinta (ink()). · Light background: barely darkens below, and text becomes ink (ink()).
         p.setShader(new LinearGradient(0, 0, 0, Look.H, Look.lightGlass()
                 ? new int[]{0x0AFFFFFF, 0x0A0A0D14, 0x260A0D14} : new int[]{0x0AFFFFFF, 0x260A0D14, 0x990A0D14},
                 new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         g.drawRect(0, 0, Look.W, Look.H, p);
-        // Un velo de luz arriba a la izquierda: el aire de la referencia.
+        // Un velo de luz arriba a la izquierda: el aire de la referencia. · A light veil at the top left: the reference's air.
         p.setShader(new android.graphics.RadialGradient(90, 40, 320, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         g.drawRect(0, 0, Look.W, Look.H, p);
         backKey = key;
@@ -287,6 +297,10 @@ public final class ExtrasScreen extends Screen {
     // Borde superior como en iOS: sin barra de vidrio; las tarjetas se funden con
     // el fondo al llegar arriba (el propio fondo, con un degradado de alfa), y
     // encima solo la hora y la batería.
+    //
+    // Top edge as in iOS: no glass bar; cards blend into the background at the top
+    // (the background itself, with an alpha gradient), and on top only the clock
+    // and battery.
     private Paint edgeFade;
     private Bitmap edgeFor;
 
@@ -308,11 +322,11 @@ public final class ExtrasScreen extends Screen {
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-    /** Tinta del texto: oscura sobre fondos claros (la tarjeta enfocada es vidrio claro). */
+    /** Tinta del texto: oscura sobre fondos claros (la tarjeta enfocada es vidrio claro). · Text ink: dark on light backgrounds (the focused card is clear glass). */
     private static int ink() { return Look.lightGlass() ? Look.INK : Look.CREAM; }
     private static int ink2() { return Look.lightGlass() ? Look.INK_2 : Look.CREAM_2; }
 
-    /** Interpola entre las posiciones fijas (d de −2 a +2; fuera se desvanece). */
+    /** Interpola entre las posiciones fijas (d de −2 a +2; fuera se desvanece). · Interpolates between fixed positions (d from −2 to +2; outside it fades). */
     private static float slot(float[] v, float d) {
         float x = Math.max(-2f, Math.min(2f, d)) + 2f;
         int i = Math.min(3, (int) Math.floor(x));
@@ -325,9 +339,9 @@ public final class ExtrasScreen extends Screen {
     }
 
     private void drawEntry(Canvas c, Entry e, float d, float bump, float press, float fade) {
-        float f = Math.max(0f, 1f - Math.abs(d));          // 1 enfocada, 0 vecina
+        float f = Math.max(0f, 1f - Math.abs(d));          // 1 enfocada, 0 vecina · 1 focused, 0 neighbor
         float a = slot(SLOT_A, d);
-        if (Math.abs(d) > 2f) a *= 3f - Math.abs(d);         // de la 2.ª a la 3.ª se desvanece
+        if (Math.abs(d) > 2f) a *= 3f - Math.abs(d);         // de la 2.ª a la 3.ª se desvanece · from the 2nd to the 3rd it fades
         float cy = slot(SLOT_CY, d) + bump;
         if (Math.abs(d) > 2f) cy += (Math.abs(d) - 2f) * Math.signum(d) * 120f;
         float ts = lerp(TILE_SMALL, TILE_BIG, f);
@@ -341,6 +355,9 @@ public final class ExtrasScreen extends Screen {
 
         // Tarjeta de vidrio claro que brota de la baldosa: a f = 0 mide lo mismo que
         // ella (queda oculta debajo) y a f = 1 es la tarjeta entera. Las vecinas, sin tarjeta.
+        //
+        // Clear glass card growing out of the tile: at f = 0 it measures the same as the
+        // tile (hidden below it) and at f = 1 it is the whole card. Neighbors have no card.
         if (f > 0.04f) {
             float w = lerp(ts, FOCUS_W, f), h = lerp(ts, FOCUS_H, f);
             float left = lerp(tx, FOCUS_L, f), top = cy - h / 2;
@@ -349,7 +366,7 @@ public final class ExtrasScreen extends Screen {
             Look.drawLiquidLens(c, backdrop(), 0, 0, left, top, w, h, rad, false, vel * 160f, press, veil);
         }
 
-        // Halo del color de la app bajo la baldosa enfocada (el rosa de Música en la referencia).
+        // Halo del color de la app bajo la baldosa enfocada (el rosa de Música en la referencia). · Halo of the app's color under the focused tile (Music's pink in the reference).
         if (f > 0.04f && a >= 0.99f) {
             if (e.glow == 0) e.glow = vivid(e.icon);
             float gr = ts * 0.78f;
@@ -359,8 +376,8 @@ public final class ExtrasScreen extends Screen {
             c.drawCircle(TILE_CX, cy + ts * 0.08f, gr, glowP);
         }
 
-        // Baldosa de app (la misma de Home), o la de vidrio si no hay.
-        if (!Tiles.drawScaled(c, e.icon, tx, ty, ts, Math.round(255 * a), "color")) {   // colores de Apple
+        // Baldosa de app (la misma de Home), o la de vidrio si no hay. · App tile (the same as Home), or the glass one if missing.
+        if (!Tiles.drawScaled(c, e.icon, tx, ty, ts, Math.round(255 * a), "color")) {   // colores de Apple · Apple colors
             float tr = ts * 0.25f;
             card.setColor(alpha(0xFF10141C, a * 0.45f));
             r.set(tx, ty, tx + ts, ty + ts);
@@ -375,15 +392,15 @@ public final class ExtrasScreen extends Screen {
             Icons.draw(c, e.icon, tx + (ts - is) / 2, ty + (ts - is) / 2, is, alpha(Look.CREAM, a));
         }
 
-        // Nombre: Medium 18 crema la vecina (junto a su baldosa) → SemiBold 22 enfocada.
+        // Nombre: Medium 18 crema la vecina (junto a su baldosa) → SemiBold 22 enfocada. · Name: Medium 18 cream for the neighbor (next to its tile) → SemiBold 22 focused.
         float nx = tx + ts + lerp(16, 20, f);
         float ny = lerp(cy + 6, cy - 19, f);
         float right = lerp(440, FOCUS_L + FOCUS_W - 20, f);
-        // «Menos movimiento»: el contenido de la enfocada entra con un fundido.
+        // «Menos movimiento»: el contenido de la enfocada entra con un fundido. · «Menos movimiento»: the focused content enters with a fade.
         Look.text(f > 0.5f ? Look.semibold : Look.medium, lerp(18, 22, f), alpha(ink(), a * (Math.abs(d) < 0.5f ? fade : 1f)));
         Look.drawText(c, e.name, nx, ny, right - nx);
 
-        // Dos líneas de información, solo cerca del centro.
+        // Dos líneas de información, solo cerca del centro. · Two info lines, only near the center.
         float ia = a * f * f * fade;
         if (ia > 0.02f) {
             float lx = nx, iw = right - lx - 20;
@@ -398,7 +415,7 @@ public final class ExtrasScreen extends Screen {
 
     private final Paint glowP = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    /** El color más vivo de la baldosa (saturación × brillo), para su halo. Una vez por app. */
+    /** El color más vivo de la baldosa (saturación × brillo), para su halo. Una vez por app. · The most vivid color in the tile (saturation × brightness), for its halo. Once per app. */
     private static int vivid(String icon) {
         Bitmap b = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
         if (!Tiles.drawScaled(new Canvas(b), icon, 0, 0, 16, 255, "color")) return 0xFFFFFFFF;
@@ -416,7 +433,7 @@ public final class ExtrasScreen extends Screen {
         return best;
     }
 
-    /** Mezcla dos colores ARGB (t de 0 a 1). */
+    /** Mezcla dos colores ARGB (t de 0 a 1). · Blends two ARGB colors (t from 0 to 1). */
     private static int blend(int x, int y, float t) {
         int ax = x >>> 24, ay = y >>> 24;
         int a = (int) lerp(ax, ay, t);

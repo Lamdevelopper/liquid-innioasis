@@ -25,14 +25,20 @@ import app.liquidy1.ui.Look;
  * avanzar a saltos. Las cinco barras del icono respiran mientras trabaja
  * (quietas con «Menos movimiento»). ↩ entra en Liquid sin esperar: la
  * lectura sigue detrás.
+ *
+ * «Preparando tu música»: only appears when there are many new tracks to read
+ * (the first time, or after copying a large disk). Shows real progress; the bar
+ * is smoothed continuously (τ = 120 ms) so it does not jump. The icon's five
+ * bars breathe while it works (still with «Menos movimiento»). ↩ enters Liquid
+ * without waiting: reading continues behind.
  */
 public final class CargaScreen extends Screen {
     private final RectF r = new RectF();
     private final long born = SystemClock.uptimeMillis();
-    // Barra: suavizado exponencial (τ = 120 ms) que nunca retrocede (plan 008).
+    // Barra: suavizado exponencial (τ = 120 ms) que nunca retrocede. · Bar: exponential smoothing (τ = 120 ms) that never goes back.
     private float shown;
     private long lastDraw;
-    // Portadas que aparecen: álbum provisional y hora de aparición de cada una.
+    // Portadas que aparecen: álbum provisional y hora de aparición de cada una. · Covers that appear: provisional album and appearance time of each.
     private final List<Library.Album> covers = new ArrayList<>();
     private final List<Long> coverAt = new ArrayList<>();
     private boolean done, finishing;
@@ -46,7 +52,7 @@ public final class CargaScreen extends Screen {
 
     @Override public void onCenter() { app.click.edge(); }
 
-    /** La biblioteca terminó: la barra llega a 1, pausa de 250 ms y luego `after`. */
+    /** La biblioteca terminó: la barra llega a 1, pausa de 250 ms y luego `after`. · The library finished: the bar reaches 1, a 250 ms pause, then `after`. */
     public void finishThen(Runnable after) {
         this.after = after;
         done = true;
@@ -64,7 +70,7 @@ public final class CargaScreen extends Screen {
         return "unos " + Math.round(rest / 60f) + " min";
     }
 
-    /** Fila de hasta 8 portadas de 40 px que entran escalonadas (≥ 60 ms entre una y otra). */
+    /** Fila de hasta 8 portadas de 40 px que entran escalonadas (≥ 60 ms entre una y otra). · Row of up to eight 40 px covers entering staggered (≥ 60 ms apart). */
     private boolean drawCovers(Canvas c, Library lib, boolean still) {
         long now = SystemClock.uptimeMillis();
         while (covers.size() < lib.scanCovers.size() && covers.size() < 8) {
@@ -108,7 +114,7 @@ public final class CargaScreen extends Screen {
         Library lib = Library.get();
         Look.drawWallpaper(c, 0.72f);
 
-        // Icono: cinco barras como el de Now Playing, cada una con su fase.
+        // Icono: cinco barras como el de Now Playing, cada una con su fase. · Icon: five bars like Now Playing's, each with its own phase.
         long t = SystemClock.uptimeMillis() - born;
         boolean still = Prefs.reduced();
         float[] base = {0.35f, 0.7f, 1f, 0.6f, 0.3f};
@@ -126,7 +132,7 @@ public final class CargaScreen extends Screen {
         Look.text(Look.semibold, 20, Look.CREAM);
         Look.drawTextCentered(c, title, 240, 182, 420);
 
-        // Progreso real con suavizado exponencial (τ = 120 ms), sin retroceder.
+        // Progreso real con suavizado exponencial (τ = 120 ms), sin retroceder. · Real progress with exponential smoothing (τ = 120 ms), never going back.
         float target = done ? 1f : lib.scanNew > 0 ? Math.min(1f, lib.newDone / (float) lib.scanNew) : 0f;
         long now = SystemClock.uptimeMillis();
         float dt = lastDraw == 0 ? 0 : Math.min(0.25f, (now - lastDraw) / 1000f);
@@ -159,7 +165,7 @@ public final class CargaScreen extends Screen {
         }
         boolean barMoving = target - shown > 0.001f;
         if (!app.isSleeping()) {
-            // 30 fps bastan para un indicador; con «Menos movimiento», sin animar, más despacio.
+            // 30 fps bastan para un indicador; con «Menos movimiento», sin animar, más despacio. · 30 fps is enough for an indicator; with «Menos movimiento», no animation and slower.
             postInvalidateDelayed(still && !barMoving && !coversMoving ? 250 : 33);
         }
     }

@@ -28,6 +28,11 @@ import app.liquidy1.ui.Tiles;
  * el Innioasis. Siete filas fijas de 44 px, sin subtítulos: el valor o la
  * carátula de la fila elegida se ven en la vista previa. ⏮ ⏭ saltan de letra
  * y la rueda acelera solo en listas de más de 30.
+ *
+ * List with a glass panel on the left and a preview on the right, like the
+ * Innioasis. Seven fixed 44 px rows, no subtitles: the chosen row's value or
+ * cover is shown in the preview. ⏮ ⏭ skip by letter and the wheel accelerates
+ * only in lists over 30.
  */
 public class ListScreen extends Screen {
 
@@ -62,12 +67,12 @@ public class ListScreen extends Screen {
 
     public final List<Item> items;
     public int sel, top;
-    /** Centro mantenido: la lente se llena en 400 ms, lo que tarda la pulsación larga. */
+    /** Centro mantenido: la lente se llena en 400 ms, lo que tarda la pulsación larga. · Held center: the lens fills in 400 ms, the long-press time. */
     protected final Anim holdA = new Anim(0);
-    /** Texto si la lista está vacía. */
+    /** Texto si la lista está vacía. · Text if the list is empty. */
     public String empty = "Nada por aquí";
 
-    // Geometría: barra superior a lo ancho, panel debajo.
+    // Geometría: barra superior a lo ancho, panel debajo. · Geometry: full-width top bar, panel below.
     protected int panelY = 40, panelH = 317, rowY0 = 44;
     protected boolean bar = true;
     protected float tint = 0.55f, dim = 0.25f;
@@ -81,7 +86,7 @@ public class ListScreen extends Screen {
 
     public Item selected() { return sel >= 0 && sel < items.size() ? items.get(sel) : null; }
 
-    // --- Entrada ----------------------------------------------------------------
+    // --- Entrada · Input ----------------------------------------------------------------
     // Scroll rápido alfabético: la rueda girada deprisa y sin pausa pasa a
     // saltar de letra en letra (dos muescas por letra), con la burbuja de la
     // letra en el centro. Se sale al bajar el ritmo o tras 350 ms quieta.
@@ -91,8 +96,18 @@ public class ListScreen extends Screen {
     // intervalo medio de las últimas muescas, no cuántas caben en 260 ms
     // (a mano casi nunca pasaban de 4 o 5, y el umbral pedía 6).
     // Intervalos de menos de 15 ms son rebotes del sensor y no cuentan.
+    //
+    // Fast alphabetic scroll: a wheel turned fast and without pause starts jumping
+    // letter by letter (two notches per letter), with the letter bubble in the
+    // center. It exits when the rhythm drops or after 350 ms still.
+    //
+    // Calibrated with the real Y1 wheel (23-11-2026): turning fast by hand gives one
+    // notch every 80–100 ms; calmly, 140–170 ms. So it measures the average interval
+    // of the last notches, not how many fit in 260 ms (by hand it almost never went
+    // past 4 or 5, and the threshold asked for 6). Intervals under 15 ms are sensor
+    // bounces and do not count.
     private static final int LETTER_MS = 105, LETTER_EXIT_MS = 180, ACCEL_MS = 130;
-    // Lente directa desde 3 muescas en 260 ms (≈ 90 ms por muesca, ritmo rápido a mano).
+    // Lente directa desde 3 muescas en 260 ms (≈ 90 ms por muesca, ritmo rápido a mano). · Lens goes direct from 3 notches in 260 ms (≈ 90 ms per notch, fast by hand).
     private static final int SNAP_SPEED = 3;
     private static final int LETTER_RUN = 8, STEPS_PER_LETTER = 2, AVG_N = 6;
     private final long[] gaps = new long[AVG_N];
@@ -101,7 +116,7 @@ public class ListScreen extends Screen {
     private long lastWheel;
     private int lastDir;
 
-    /** Intervalo medio de las últimas k muescas (ms); grande si aún no hay datos. */
+    /** Intervalo medio de las últimas k muescas (ms); grande si aún no hay datos. · Average interval of the last k notches (ms); large if no data yet. */
     private long avgGap(int k) {
         int m = Math.min(k, gapCount);
         if (m == 0) return Long.MAX_VALUE;
@@ -122,7 +137,7 @@ public class ListScreen extends Screen {
         Item cur = selected();
         boolean lettered = Prefs.wheelAccel() && n > 30 && cur != null && cur.letter != null;
         if (!lettered) letterMode = false;
-        else if (letterMode && avgGap(3) > LETTER_EXIT_MS) letterMode = false;   // bajó el ritmo
+        else if (letterMode && avgGap(3) > LETTER_EXIT_MS) letterMode = false;   // bajó el ritmo · rhythm dropped
         else if (!letterMode && run >= LETTER_RUN && avgGap(AVG_N) <= LETTER_MS) { letterMode = true; letterSteps = 0; }
         if (letterMode) {
             if (++letterSteps % STEPS_PER_LETTER == 0) jumpLetter(dir, speed);
@@ -136,7 +151,7 @@ public class ListScreen extends Screen {
         int before = sel;
         sel = Math.max(0, Math.min(items.size() - 1, sel + delta));
         if (sel == before) { app.click.edge(); edgeKick(delta); return; }
-        if (speed >= SNAP_SPEED || Math.abs(delta) > 1) lensSnap = true;   // rápido: la lente no persigue
+        if (speed >= SNAP_SPEED || Math.abs(delta) > 1) lensSnap = true;   // rápido: la lente no persigue · fast: the lens does not chase
         app.click.step(speed);
         if (sel < top) top = sel;
         if (sel >= top + Look.ROWS) top = sel - Look.ROWS + 1;
@@ -156,7 +171,7 @@ public class ListScreen extends Screen {
 
     @Override public boolean onPrevNext(int dir) { return jumpLetter(dir, 0); }
 
-    /** Va a la primera fila de la letra siguiente (dir > 0) o de esta/la anterior. */
+    /** Va a la primera fila de la letra siguiente (dir > 0) o de esta/la anterior. · Goes to the first row of the next letter (dir > 0) or of this/previous one. */
     private boolean jumpLetter(int dir, int speed) {
         Item cur = selected();
         if (cur == null || cur.letter == null) return false;
@@ -182,7 +197,7 @@ public class ListScreen extends Screen {
         return true;
     }
 
-    // --- Lente líquida --------------------------------------------------------
+    // --- Lente líquida · Liquid lens ---------------------------------------------------
     // Una gota de vidrio sobre un muelle (amortiguación 0,72, respuesta 0,24 s):
     // sale hacia la fila nueva, se estira con la velocidad y se estrecha para
     // conservar el volumen, se pasa un pelo y se asienta. Interrumpible: cada
@@ -190,6 +205,14 @@ public class ListScreen extends Screen {
     // recibe un empujón y rebota (goma). Mientras se mueve refracta más y la luz
     // se desliza por el canto. Pulsar el centro la abomba (muelle 0,55 / 0,28 s).
     // Con la rueda rápida, los saltos de letra y «Menos movimiento», va directa.
+    //
+    // A glass drop on a spring (0.72 damping, 0.24 s response): it leaves toward the
+    // new row, stretches with velocity and narrows to keep its volume, overshoots
+    // slightly and settles. Interruptible: each notch starts from the visible
+    // position and velocity. At the end it gets a push and bounces (rubber). While
+    // moving it refracts more and light slides along the edge. Pressing center
+    // bulges it (spring 0.55 / 0.28 s). With a fast wheel, letter jumps and
+    // «Menos movimiento», it goes direct.
     private static final int LENS_X = 8, LENS_W = 200;
     private final Spring lensY = new Spring(-1, 0.72f, 0.24f);
     private final Spring press = new Spring(0, 0.55f, 0.28f).precision(0.002f);
@@ -225,10 +248,10 @@ public class ListScreen extends Screen {
         invalidate();
     }
 
-    /** Y de la fila elegida: el menú ⋯ se abre junto a ella. */
+    /** Y de la fila elegida: el menú ⋯ se abre junto a ella. · Y of the chosen row: the ⋯ menu opens next to it. */
     public float selectedY() { return rowY0 + (sel - top) * Look.ROW_PITCH + Look.ROW_H / 2f; }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ----------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         boolean light = Look.lightSupport();
         Look.drawWallpaper(c, dim);
@@ -258,7 +281,7 @@ public class ListScreen extends Screen {
     }
 
     protected void drawStatusRight(Canvas c, float right, float cy, int ink) {
-        float x = Look.drawBattery(c, right, cy, ink) - 8 - 12;   // 8 px de aire, icono de 12
+        float x = Look.drawBattery(c, right, cy, ink) - 8 - 12;   // 8 px de aire, icono de 12 · 8 px gap, 12 px icon
         if (app.player.playing) {
             Icons.draw(c, "play", x, cy - 6, 12, ink);
             x -= 20;
@@ -274,7 +297,7 @@ public class ListScreen extends Screen {
         int ink = light ? Look.INK : Look.CREAM;
         int ink2 = light ? Look.INK_2 : Look.CREAM_2;
         if (items.isEmpty()) {
-            // La pista de una lista vacía se lee entera, en varias líneas.
+            // La pista de una lista vacía se lee entera, en varias líneas. · An empty list's hint is read whole, across several lines.
             Look.text(Look.medium, 15, ink2);
             String rest = L.t(empty);
             float y = rowY0 + 27;
@@ -314,7 +337,7 @@ public class ListScreen extends Screen {
     private int marqueeSel = -1;
     private long marqueeStart;
 
-    /** Al volver a la lista, la marquesina empieza desde el principio. */
+    /** Al volver a la lista, la marquesina empieza desde el principio. · On returning to the list, the marquee starts from the beginning. */
     @Override public void onHidden() { marqueeSel = -1; lensSnap = true; letterMode = false; }
     private final Paint fadePaint = new Paint();
     private android.graphics.Shader fadeR, fadeL;
@@ -326,11 +349,16 @@ public class ListScreen extends Screen {
      * hasta el final, espera 0,9 s, se desvanece (150 ms), vuelve al principio
      * invisible y reaparece con fundido (150 ms). Bordes difuminados de 20 px (con 12 se leía como un corte)
      * por el lado donde queda texto. Con «Menos movimiento» se corta con «…».
+     *
+     * Chosen row text that does not fit: waits 0.9 s, scrolls at 30 px/s to the
+     * end, waits 0.9 s, fades (150 ms), returns to the start invisible and
+     * reappears with a fade (150 ms). 20 px blurred edges (12 read as a cut) on
+     * the side where text remains. With «Menos movimiento» it is cut with «…».
      */
     private void drawMarquee(Canvas c, String label, float x, float y, float avail) {
         float w = Look.text.measureText(label);
         long now = android.os.SystemClock.uptimeMillis();
-        // Antes de salir: al volver a una fila larga, el ciclo empieza de cero (sin saltos).
+        // Antes de salir: al volver a una fila larga, el ciclo empieza de cero (sin saltos). · Before leaving: on returning to a long row, the cycle starts from zero (no jumps).
         if (marqueeSel != sel) { marqueeSel = sel; marqueeStart = now; }
         if (w <= avail || Prefs.reduced()) { Look.drawText(c, label, x, y + 27, avail); return; }
         float over = w - avail + 10;
@@ -359,7 +387,7 @@ public class ListScreen extends Screen {
         if (off > 0.5f) { fadePaint.setShader(fadeL); c.drawRect(0, 0, FADE, Look.ROW_H, fadePaint); }
         c.restoreToCount(layer);
         if (!app.isSleeping()) {
-            // En las esperas, solo al empezar el siguiente tramo; si no, 33 ms.
+            // En las esperas, solo al empezar el siguiente tramo; si no, 33 ms. · During waits, only when the next segment starts; otherwise 33 ms.
             long next;
             if (t < wait) next = wait - t;
             else if (t >= wait + scroll && t < wait + scroll + wait) next = wait + scroll + wait - t;
@@ -368,7 +396,7 @@ public class ListScreen extends Screen {
         }
     }
 
-    /** Vista previa de la derecha: carátula, valor o icono de la fila elegida. */
+    /** Vista previa de la derecha: carátula, valor o icono de la fila elegida. · Right preview: cover, value or icon of the chosen row. */
     protected void drawPreviewArea(Canvas c) {
         Item it = selected();
         if (it != null) {
@@ -394,7 +422,7 @@ public class ListScreen extends Screen {
         Look.text.clearShadowLayer();
     }
 
-    // Sin objetos por cuadro: degradados cacheados por (tono, tamaño) y colocados con una Matrix.
+    // Sin objetos por cuadro: degradados cacheados por (tono, tamaño) y colocados con una Matrix. · No per-frame objects: gradients cached by (hue, size) and placed with a Matrix.
     private static final RectF phRect = new RectF();
     private static final android.graphics.Matrix phMatrix = new android.graphics.Matrix();
     private static final java.util.HashMap<Integer, android.graphics.Shader> phShaders = new java.util.HashMap<>();
@@ -431,10 +459,10 @@ public class ListScreen extends Screen {
 
     public void drawTile(Canvas c, String icon, String label) {
         float cx = 348, cy = 170;
-        // Baldosa de app (plan 017) si la hay; si no, el vidrio con el icono de trazo.
+        // Baldosa de app si la hay; si no, el vidrio con el icono de trazo. · App tile if there is one; otherwise the glass with the line icon.
         Tiles.init(app);
         if (Tiles.has(icon) || Tiles.appearance().equals("predeterminada")) {
-            Tiles.draw(c, icon, cx - 56, cy - 56, 112);   // sin baldosa: baldosa de paleta
+            Tiles.draw(c, icon, cx - 56, cy - 56, 112);   // sin baldosa: baldosa de paleta · no tile: palette tile
         } else {
             Look.drawPanel(c, cx - 56, cy - 56, 112, 112, 28, 0.45f, false);
             Icons.draw(c, icon, cx - 26, cy - 26, 52, Look.CREAM);
@@ -452,7 +480,7 @@ public class ListScreen extends Screen {
         Look.text(Look.medium, 12, Look.captionInk());
         captionShadow();
         Look.text.setTextAlign(Paint.Align.RIGHT);
-        // Encima de la carátula (que empieza en previewTop + 20), no sobre ella.
+        // Encima de la carátula (que empieza en previewTop + 20), no sobre ella. · Above the cover (which starts at previewTop + 20), not on it.
         c.drawText((sel + 1) + "/" + n, 472, previewTop + 15, Look.text);
         Look.text.setTextAlign(Paint.Align.LEFT);
         Look.text.clearShadowLayer();
@@ -469,9 +497,9 @@ public class ListScreen extends Screen {
         c.drawRoundRect(scrollRect, 1.5f, 1.5f, p);
     }
 
-    private final RectF scrollRect = new RectF();   // reutilizado: sin objetos por cuadro
+    private final RectF scrollRect = new RectF();   // reutilizado: sin objetos por cuadro · reused: no per-frame objects
 
-    /** Sombra para leer crema sobre la foto; sobre un fondo claro va en tinta y sin sombra. */
+    /** Sombra para leer crema sobre la foto; sobre un fondo claro va en tinta y sin sombra. · Shadow to read cream over the photo; on a light background it goes in ink and without shadow. */
     protected static void captionShadow() {
         if (Look.captionInk() == Look.INK) { Look.text.clearShadowLayer(); return; }
         Look.text.setShadowLayer(4, 0, 1, 0x99000000);

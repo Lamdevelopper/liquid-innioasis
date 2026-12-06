@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Guardián de Atajo: ver qué actividad está delante (getRunningTasks, API 17). -->
+    <!-- Guardián de Atajo: ver qué actividad está delante (getRunningTasks, API 17). · Atajo guardian: see which activity is in front (getRunningTasks, API 17). -->
     <uses-permission android:name="android.permission.GET_TASKS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -39,6 +39,10 @@
             Pantalla de inicio fijada con «Siempre». No dibuja nada: abre Liquid Y1
             o el launcher activo (serie o Rockbox). Así se cambia de uno a otro con
             ↩ mantenido 5 s, sin volver al selector de inicio.
+
+            Home screen pinned with «Always». It draws nothing: it opens Liquid Y1
+            or the active launcher (stock or Rockbox). That way you switch between
+            them with held ↩ 5 s, without returning to the home selector.
         -->
         <activity
             android:name=".Inicio"
@@ -52,6 +56,10 @@
             <!--
                 Prioridad 1: instalado en /system/app (rom.zip del Actualizador), Android 4.2
                 elige este inicio sin mostrar el selector, porque el de serie tiene prioridad 0.
+
+                Priority 1: installed in /system/app (Updater rom.zip), Android 4.2
+                picks this home without showing the selector, because the stock one
+                has priority 0.
             -->
             <intent-filter android:priority="1">
                 <action android:name="android.intent.action.MAIN" />
@@ -70,7 +78,7 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <!-- ⏮ ⏭ ⏯ con la pantalla apagada o con otra app delante. -->
+        <!-- ⏮ ⏭ ⏯ con la pantalla apagada o con otra app delante. · ⏮ ⏭ ⏯ with the screen off or another app in front. -->
         <receiver
             android:name=".media.MediaButtonReceiver"
             android:exported="true">

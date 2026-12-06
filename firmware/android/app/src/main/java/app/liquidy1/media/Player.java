@@ -32,6 +32,11 @@ import app.liquidy1.library.Library.Track;
  * Me gusta, fundido al pausar y posición persistente («Reanudar»).
  * Vive en el proceso del launcher; KeepAliveService lo mantiene en primer
  * plano mientras suena.
+ *
+ * Liquid Y1 player on top of a {@link Deck}: the Liquid engine or MediaPlayer.
+ * Queue, repeat, shuffle, Me gusta, fade on pause and persistent position
+ * («Reanudar»). It lives in the launcher process; KeepAliveService keeps it in
+ * the foreground while playing.
  */
 public final class Player implements AudioManager.OnAudioFocusChangeListener {
 
@@ -52,7 +57,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
 
     private Deck mp;
     private boolean prepared;
-    /** Siguiente pista ya preparada y encadenada con setNextMediaPlayer (sin silencios). */
+    /** Siguiente pista ya preparada y encadenada con setNextMediaPlayer (sin silencios). · Next track already prepared and chained with setNextMediaPlayer (no silence). */
     private Deck next;
     private int nextIndex = -1;
     private int pendingSeek = 0;
@@ -61,7 +66,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
     public List<Track> queue = new ArrayList<>();
     public int index = -1;
     public boolean playing;
-    public int repeat;            // 0 no · 1 todo · 2 una
+    public int repeat;            // 0 no · 1 todo · 2 una · 0 off · 1 all · 2 one
     public boolean shuffle;
     private final Set<String> liked;
     private boolean pausedByFocus;
@@ -76,7 +81,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         shuffle = sp.getBoolean("shuffle", false);
         liked = new HashSet<>(sp.getStringSet("liked", Collections.<String>emptySet()));
         Motor.shuffle = shuffle;
-        // Apagado del sistema (encendido mantenido, batería): callar ya, no al final.
+        // Apagado del sistema (encendido mantenido, batería): callar ya, no al final. · System shutdown (long power press, battery): silence now, not at the end.
         c.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context x, Intent i) { silence(); }
         }, new IntentFilter(Intent.ACTION_SHUTDOWN));
@@ -84,6 +89,11 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         // botones solo mueven el amplificador del audífono y el Y1 seguía mandando la señal
         // atenuada (pitido de tope con poco volumen). Al conectar, el volumen de Bluetooth del Y1
         // va al máximo y se maneja desde los audífonos: todo el rango y sin perder bits antes del códec.
+        //
+        // Bluetooth headphones: Android 4.2 has no absolute volume (AVRCP 1.4), so their buttons
+        // only move the headphone amp and the Y1 kept sending an attenuated signal (max-volume
+        // beep at low volume). On connect, the Y1's Bluetooth volume goes to max and is handled
+        // from the headphones: full range and no lost bits before the codec.
         c.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context x, Intent i) {
                 int st = i.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1);
@@ -94,7 +104,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         }, new IntentFilter(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED));
     }
 
-    /** Volumen de música del Y1 al máximo si sale por Bluetooth. */
+    /** Volumen de música del Y1 al máximo si sale por Bluetooth. · Y1 music volume at max if it goes out over Bluetooth. */
     public boolean bluetoothAlMaximo() {
         if (!am.isBluetoothA2dpOn()) return false;
         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -116,7 +126,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
 
     public boolean hasSomething() { return current() != null; }
 
-    // --- Control ----------------------------------------------------------------
+    // --- Control · Control ----------------------------------------------------------------
     public void play(List<Track> tracks, int i) {
         queue = new ArrayList<>(tracks);
         index = i;
@@ -128,6 +138,10 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
      * Reproduce un álbum desde la pista i: suena i..fin y luego las anteriores,
      * así que el álbum entero suena aunque se empiece a la mitad. Con aleatorio,
      * el resto se baraja (play() ya lo hace); con repetir, da la vuelta.
+     *
+     * Plays an album from track i: i..end plays, then the earlier ones, so the
+     * whole album plays even if you start in the middle. With shuffle, the rest is
+     * shuffled (play() already does it); with repeat, it wraps around.
      */
     public void playAlbumFrom(List<Track> tracks, int i) {
         if (tracks.isEmpty()) return;
@@ -137,7 +151,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         play(q, 0);
     }
 
-    /** Salta a la canción i de la cola actual (pantalla Cola). */
+    /** Salta a la canción i de la cola actual (pantalla Cola). · Jumps to track i of the current queue (Queue screen). */
     public void jumpTo(int i) {
         if (i < 0 || i >= queue.size()) return;
         index = i;
@@ -179,7 +193,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         playing = false;
         changed();
         if (Prefs.fadePause()) {
-            // Fundido de 200 ms: sin chasquido al pausar.
+            // Fundido de 200 ms: sin chasquido al pausar. · 200 ms fade: no click on pause.
             final Deck m = mp;
             final long t0 = System.currentTimeMillis();
             h.post(new Runnable() {
@@ -229,7 +243,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         return pendingSeek;
     }
 
-    /** Posición para mostrar: la real si hay pista cargada; si no, la guardada. */
+    /** Posición para mostrar: la real si hay pista cargada; si no, la guardada. · Position to show: the real one if a track is loaded; otherwise the saved one. */
     public int shownPosition() {
         return current() != null ? position() : sp.getInt("pos", 0);
     }
@@ -277,7 +291,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         refreshNext();
     }
 
-    /** Quita la canción i de la cola (la que suena no se quita). */
+    /** Quita la canción i de la cola (la que suena no se quita). · Removes track i from the queue (the playing one cannot be removed). */
     public void removeAt(int i) {
         if (i < 0 || i >= queue.size() || i == index) return;
         queue.remove(i);
@@ -287,7 +301,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         changed();
     }
 
-    /** Pasa la canción i a justo después de la que suena. */
+    /** Pasa la canción i a justo después de la que suena. · Moves track i to right after the playing one. */
     public void moveNext(int i) {
         if (i < 0 || i >= queue.size() || i == index) return;
         Track t = queue.remove(i);
@@ -313,15 +327,15 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         queue.addAll(rest);
     }
 
-    // --- Motor ------------------------------------------------------------------
-    /** Archivos que el motor Liquid no pudo abrir: suenan con el de Android. */
+    // --- Motor · Engine ------------------------------------------------------------------
+    /** Archivos que el motor Liquid no pudo abrir: suenan con el de Android. · Files the Liquid engine could not open: they play with Android's. */
     private final Set<String> androidOnly = new HashSet<>();
 
     private Deck newDeck(String path) {
         return Ajustes.liquid() && !androidOnly.contains(path) ? new DspDeck() : new MediaDeck();
     }
 
-    /** Se cambió de motor: la canción sigue en el mismo punto con el nuevo. */
+    /** Se cambió de motor: la canción sigue en el mismo punto con el nuevo. · Engine changed: the track continues at the same point with the new one. */
     public void reloadEngine() {
         if (current() == null || mp == null) return;
         int pos = position();
@@ -331,7 +345,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         load(pos, was);
     }
 
-    /** Qué motor suena ahora (para Ajustes). */
+    /** Qué motor suena ahora (para Ajustes). · Which engine is playing now (for Settings). */
     public String engineNow() {
         if (mp == null) return Ajustes.liquid() ? "Liquid" : "Android";
         return mp instanceof DspDeck ? "Liquid" : "Android";
@@ -341,20 +355,20 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         if (t == null) return;
         release();
         prepared = false;
-        // Podcasts y audiolibros siguen donde se dejaron.
+        // Podcasts y audiolibros siguen donde se dejaron. · Podcasts and audiobooks resume where they were left.
         if (seek == 0 && isSpoken(t)) seek = sp.getInt("ep:" + t.path, 0);
         pendingSeek = seek;
         playWhenReady = autoplay;
         playing = autoplay;
         noteRecent(t.albumId);
-        Perfiles.alSonar(t);                 // con el perfil Auto, el de esta canción
+        Perfiles.alSonar(t);                 // con el perfil Auto, el de esta canción · with the Auto profile, this track's one
         final Deck m = newDeck(t.path);
         mp = m;
         final String path = t.path;
         m.open(path, new Deck.Callback() {
             @Override public void onCompletion(Deck d) { Player.this.onCompletion(d); }
             @Override public void onError(Deck d) {
-                // El motor Liquid no pudo con este archivo: se prueba con el de Android.
+                // El motor Liquid no pudo con este archivo: se prueba con el de Android. · The Liquid engine failed on this file: try Android's.
                 if (d == mp && d instanceof DspDeck && androidOnly.add(path)) {
                     android.util.Log.w("Player", "motor Liquid sin soporte para " + path + "; uso el de Android");
                     load(pendingSeek, playWhenReady);
@@ -381,7 +395,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         changed();
     }
 
-    // --- Escuchas («Tu música») -------------------------------------------------------
+    // --- Escuchas («Tu música») · Plays («Tu música») -------------------------------------
     private SharedPreferences plays;
 
     private void countPlay(Track t) {
@@ -396,8 +410,8 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         return t == null ? 0 : plays.getInt(String.valueOf(t.id), 0);
     }
 
-    // --- Temporizador: a la hora, 10 s de fundido y pausa («Buenas noches») ------------
-    public long sleepAt;      // uptimeMillis; 0 = apagado
+    // --- Temporizador: a la hora, 10 s de fundido y pausa («Buenas noches») · Timer: at the set time, 10 s fade and pause («Buenas noches») ---
+    public long sleepAt;      // uptimeMillis; 0 = apagado · uptimeMillis; 0 = off
 
     public void setSleepTimer(int minutes) {
         h.removeCallbacks(sleepFade);
@@ -428,7 +442,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         }
     };
 
-    /** Álbumes escuchados hace poco, el más reciente primero (máximo 12). */
+    /** Álbumes escuchados hace poco, el más reciente primero (máximo 12). · Recently played albums, most recent first (maximum 12). */
     public List<Long> recents() {
         List<Long> out = new ArrayList<>();
         for (String s : sp.getString("recents", "").split(",")) {
@@ -452,7 +466,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         return p.contains("/podcasts/") || p.contains("/audiobooks/") || p.contains("/audiolibros/");
     }
 
-    /** Prepara la siguiente pista y la encadena: el cambio no deja hueco. */
+    /** Prepara la siguiente pista y la encadena: el cambio no deja hueco. · Prepares the next track and chains it: the change leaves no gap. */
     private void prepareNext() {
         dropNext();
         if (mp == null || !prepared || !Prefs.bool("gapless", true)) return;
@@ -464,11 +478,11 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         n.open(np, new Deck.Callback() {
             @Override public void onCompletion(Deck d) { Player.this.onCompletion(d); }
             @Override public void onError(Deck x) {
-                if (x == next) dropNext();        // la siguiente falla: se cargará al llegar
+                if (x == next) dropNext();        // la siguiente falla: se cargará al llegar · the next one fails: it will load on arrival
             }
             @Override public void onPrepared(Deck x) {
                 if (x != next || mp == null) return;
-                // Solo se encadena con el mismo motor; si no, se carga al llegar.
+                // Solo se encadena con el mismo motor; si no, se carga al llegar. · It only chains with the same engine; otherwise, it loads on arrival.
                 if (x.getClass() != mp.getClass()) { dropNext(); return; }
                 mp.setNext(x);
                 nextIndex = ni;
@@ -484,7 +498,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         nextIndex = -1;
     }
 
-    /** La cola o el modo cambió: la pista encadenada puede no ser ya la siguiente. */
+    /** La cola o el modo cambió: la pista encadenada puede no ser ya la siguiente. · The queue or mode changed: the chained track may no longer be the next one. */
     private void refreshNext() {
         if (prepared) prepareNext();
     }
@@ -502,7 +516,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         Track done = current();
         if (isSpoken(done)) sp.edit().remove("ep:" + done.path).apply();
         if (next != null && nextIndex >= 0) {
-            // El sistema ya pasó a la siguiente sin hueco: solo se actualiza el estado.
+            // El sistema ya pasó a la siguiente sin hueco: solo se actualiza el estado. · The system already moved to the next one without a gap: only the state is updated.
             Deck old = mp;
             mp = next;
             next = null;
@@ -534,7 +548,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
     }
 
     private boolean onError(Deck p) {
-        // Un archivo dañado no debe parar la música: se salta, salvo que sea el único.
+        // Un archivo dañado no debe parar la música: se salta, salvo que sea el único. · A damaged file must not stop the music: it is skipped, unless it is the only one.
         release();
         prepared = false;
         if (queue.size() > 1 && playing) {
@@ -548,11 +562,15 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         return true;
     }
 
-    // --- Entre launchers y al apagar -------------------------------------------------
+    // --- Entre launchers y al apagar · Between launchers and on shutdown ----------------
     /**
      * Deja el audio a otro launcher (serie, Rockbox): pausa sin fundido, guarda
      * la posición, suelta el foco de audio y los botones multimedia. Así ⏯ en el
      * launcher de serie no vuelve a encender Liquid por detrás.
+     *
+     * Hands audio to another launcher (stock, Rockbox): pauses without fade, saves
+     * the position, releases audio focus and the media buttons. That way ⏯ on the
+     * stock launcher does not turn Liquid back on in the background.
      */
     public void handOff() {
         h.removeCallbacks(sleepFade);
@@ -569,12 +587,12 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         changed();
     }
 
-    /** Liquid vuelve a mandar: ⏮ ⏭ ⏯ con la pantalla apagada son suyos otra vez. */
+    /** Liquid vuelve a mandar: ⏮ ⏭ ⏯ con la pantalla apagada son suyos otra vez. · Liquid is in charge again: ⏮ ⏭ ⏯ with the screen off are its own again. */
     public void takeButtons() {
         am.registerMediaButtonEventReceiver(new ComponentName(ctx, MediaButtonReceiver.class));
     }
 
-    /** Apagado: silencio inmediato (altavoz y Bluetooth) y la posición guardada. */
+    /** Apagado: silencio inmediato (altavoz y Bluetooth) y la posición guardada. · Shutdown: immediate silence (speaker and Bluetooth) and the saved position. */
     public void silence() {
         if (current() != null) save();
         h.removeCallbacks(sleepFade);
@@ -590,13 +608,17 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         KeepAliveService.update(ctx, false);
     }
 
-    /** Paquetes que reproducen por su cuenta cuando mandan ellos. */
+    /** Paquetes que reproducen por su cuenta cuando mandan ellos. · Packages that play on their own when they are in charge. */
     private static final String[] OTHER_PLAYERS = {"com.innioasis.y1", "org.rockbox"};
 
     /**
      * Vuelta a Liquid desde otro launcher: si aquello sigue sonando, se le pide
      * el foco de audio (un reproductor educado se pausa) y, si a los 700 ms aún
      * suena, se detiene su paquete con root. Liquid no empieza a sonar solo.
+     *
+     * Back to Liquid from another launcher: if that is still playing, audio focus
+     * is requested (a polite player pauses) and, if it still plays after 700 ms,
+     * its package is stopped with root. Liquid does not start playing by itself.
      */
     public void claimAudioFrom(final String otherComponent) {
         if (playing || !am.isMusicActive()) return;
@@ -622,7 +644,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         }, 700);
     }
 
-    // --- Sistema ----------------------------------------------------------------
+    // --- Sistema · System ----------------------------------------------------------------
     private boolean requestFocus() {
         return am.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
                 == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
@@ -671,7 +693,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         KeepAliveService.update(ctx, false);
     }
 
-    /** Guarda la cola (por id de MediaStore), la pista y la posición. */
+    /** Guarda la cola (por id de MediaStore), la pista y la posición. · Saves the queue (by MediaStore id), the track and the position. */
     public void save() {
         Track cur = current();
         if (isSpoken(cur) && position() > 5000) sp.edit().putInt("ep:" + cur.path, position()).apply();
@@ -681,7 +703,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
                 .putInt("pos", position()).putBoolean("shuffle", shuffle).apply();
     }
 
-    /** Recupera lo último que sonó, en pausa y en su posición. */
+    /** Recupera lo último que sonó, en pausa y en su posición. · Restores the last thing played, paused and at its position. */
     public boolean restore() {
         Library lib = Library.get();
         if (!lib.loaded) return false;
@@ -706,7 +728,7 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         return true;
     }
 
-    /** Lo último guardado, sin cargarlo: para la fila «Reanudar» y su vista previa. */
+    /** Lo último guardado, sin cargarlo: para la fila «Reanudar» y su vista previa. · The last saved item, without loading it: for the «Reanudar» row and its preview. */
     public Track lastSaved() {
         if (current() != null) return current();
         Library lib = Library.get();

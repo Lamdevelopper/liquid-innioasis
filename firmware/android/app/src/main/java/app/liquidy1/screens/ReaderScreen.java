@@ -32,6 +32,18 @@ import app.liquidy1.ui.Look;
  *
  * Se carga y maqueta una unidad (capítulo o página) cada vez en un hilo aparte.
  * La posición se guarda como unidad y carácter: sobrevive a cambiar la letra.
+ *
+ * EPUB and PDF reader for the books/ folder.
+ *
+ * Text (EPUB, and PDF with text): the wheel advances or goes back line by line;
+ * center and ⏭ turn the page, ⏮ goes back. At the end of a chapter it continues
+ * with the next one. Drawn page (PDF without text): ⏮ ⏭ and the wheel turn the
+ * page and the center toggles between the full page and zoomed (×2), and when
+ * zoomed the wheel scrolls the page top to bottom, column by column.
+ *
+ * One unit (chapter or page) is loaded and laid out at a time on a separate
+ * thread. The position is saved as unit and character: it survives changing the
+ * font.
  */
 public final class ReaderScreen extends Screen {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
@@ -46,11 +58,11 @@ public final class ReaderScreen extends Screen {
     private String error;
     private StaticLayout layout;
     private int topLine;
-    // Página dibujada.
+    // Página dibujada. · Drawn page.
     private Bitmap page;
     private boolean zoom;
     private int panX, panY;
-    private boolean forceText;      // el usuario pidió ver como texto
+    private boolean forceText;      // el usuario pidió ver como texto · the user asked to see it as text
 
     private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF r = new RectF();
@@ -92,7 +104,7 @@ public final class ReaderScreen extends Screen {
 
     private static int fontSize() { return SIZES[Math.max(0, Math.min(SIZES.length - 1, Prefs.integer("libro.letra", 2)))]; }
 
-    // Fondos: Vidrio (el fondo de pantalla con el panel), y tres de papel liso.
+    // Fondos: Vidrio (el fondo de pantalla con el panel), y tres de papel liso. · Backgrounds: Vidrio (the wallpaper with the panel), and three plain-paper ones.
     private static final String[] THEMES = {"Vidrio", "Sepia", "Claro", "Noche"};
     private static final int[] THEME_BG = {0, 0xFFF4ECD8, 0xFFFAFAF7, 0xFF000000};
     private static final int[] THEME_INK = {Look.CREAM, 0xFF5B4636, 0xFF1B1D22, 0xFFB4B4B4};
@@ -119,7 +131,7 @@ public final class ReaderScreen extends Screen {
         return p;
     }
 
-    /** Carga la unidad i y se coloca en el carácter off (AT_END: última página). */
+    /** Carga la unidad i y se coloca en el carácter off (AT_END: última página). · Loads unit i and places it at character off (AT_END: last page). */
     private void load(final int i, final int off) {
         final Book b = book;
         if (b == null) return;
@@ -134,7 +146,7 @@ public final class ReaderScreen extends Screen {
                 StaticLayout l = null;
                 if (!text && PdfPages.drawable(b, i, t)) {
                     float asp = PdfPages.aspect(b, i);
-                    // Entera: que quepa en el área; ampliada, el doble.
+                    // Entera: que quepa en el área; ampliada, el doble. · Full: fits the area; zoomed, double.
                     int fitW = (int) Math.min(W, H * asp);
                     bmp = PdfPages.render(b, i, zoom ? fitW * 2 : fitW);
                 } else {
@@ -190,8 +202,8 @@ public final class ReaderScreen extends Screen {
         return Math.min(100, 100f * (unit + in) / book.count());
     }
 
-    // --- Páginas de texto ------------------------------------------------------------------
-    /** Última línea que cabe entera empezando en top. */
+    // --- Páginas de texto · Text pages ------------------------------------------------------
+    /** Última línea que cabe entera empezando en top. · Last line that fully fits starting at top. */
     private int pageEnd(int top) {
         int n = layout.getLineCount();
         int y0 = layout.getLineTop(top), l = top;
@@ -244,7 +256,7 @@ public final class ReaderScreen extends Screen {
         load(unit - 1, AT_END);
     }
 
-    // --- Entrada ---------------------------------------------------------------------------
+    // --- Entrada · Input -------------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) {
         if (book == null || loading) return;
         if (page != null) {
@@ -267,7 +279,7 @@ public final class ReaderScreen extends Screen {
         invalidate();
     }
 
-    /** Ampliada: baja por la columna; al final de una, la siguiente desde arriba. */
+    /** Ampliada: baja por la columna; al final de una, la siguiente desde arriba. · Zoomed: scrolls down the column; at the end of one, the next from the top. */
     private void pan(int dy) {
         int maxY = Math.max(0, page.getHeight() - H), maxX = Math.max(0, page.getWidth() - W);
         if (dy > 0) {
@@ -307,7 +319,7 @@ public final class ReaderScreen extends Screen {
         if (page == null) {
             m.add(new MenuItem("Letra más grande", "sliders", () -> setSize(+1)));
             m.add(new MenuItem("Letra más pequeña", "sliders", () -> setSize(-1)));
-            // Cada pulsación pasa al siguiente; el nombre dice el que viene.
+            // Cada pulsación pasa al siguiente; el nombre dice el que viene. · Each press moves to the next; the name says which one comes.
             final int nt = (theme() + 1) % THEMES.length, nf = (font() + 1) % FONTS.length;
             m.add(new MenuItem("Fondo: " + THEMES[nt], "sun", () -> restyle("libro.tema", nt, "Fondo " + THEMES[nt])));
             m.add(new MenuItem("Fuente: " + FONTS[nf], "book", () -> restyle("libro.fuente", nf, "Fuente " + FONTS[nf])));
@@ -329,7 +341,7 @@ public final class ReaderScreen extends Screen {
         app.toast("Letra " + SIZES[i]);
     }
 
-    /** Fondo o fuente nuevos: se vuelve a maquetar en el mismo sitio. */
+    /** Fondo o fuente nuevos: se vuelve a maquetar en el mismo sitio. · New background or font: laid out again at the same spot. */
     private void restyle(String key, int value, String toast) {
         Prefs.put(key, value);
         int off = layout != null ? layout.getLineStart(topLine) : 0;
@@ -355,9 +367,9 @@ public final class ReaderScreen extends Screen {
 
     @Override public void onHidden() { save(); }
 
-    // --- Dibujo ----------------------------------------------------------------------------
+    // --- Dibujo · Drawing ------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
-        // Las páginas dibujadas de PDF van siempre sobre vidrio: son imágenes con su propio color.
+        // Las páginas dibujadas de PDF van siempre sobre vidrio: son imágenes con su propio color. · Drawn PDF pages always go over glass: they are images with their own color.
         int th = page != null ? 0 : theme();
         int ink = THEME_INK[th], ink2 = THEME_INK2[th];
         if (th == 0) {
@@ -408,8 +420,8 @@ public final class ReaderScreen extends Screen {
         }
     }
 
-    // --- La lista de libros ----------------------------------------------------------------
-    /** Lo que hay en books/, con «Seguir leyendo» arriba si hay uno a medias. */
+    // --- La lista de libros · The book list -------------------------------------------------
+    /** Lo que hay en books/, con «Seguir leyendo» arriba si hay uno a medias. · What is in books/, with «Seguir leyendo» on top if one is unfinished. */
     public static ListScreen list(final LiquidActivity app) {
         List<ListScreen.Item> it = new ArrayList<>();
         List<File> files = Book.all();
@@ -435,7 +447,7 @@ public final class ReaderScreen extends Screen {
         return s;
     }
 
-    /** Para la tarjeta de Extras: el último libro y su avance. */
+    /** Para la tarjeta de Extras: el último libro y su avance. · For the Extras card: the last book and its progress. */
     public static String lastLine() {
         String last = Prefs.str("libro.ultimo", "");
         if (last.isEmpty() || !new File(last).exists()) return Book.all().size() + " libros";

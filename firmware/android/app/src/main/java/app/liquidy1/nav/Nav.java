@@ -19,20 +19,26 @@ import app.liquidy1.ui.Motion;
  * niveles 24 px en 140 ms (curva de salida), Now Playing 220 / 180 ms con
  * escala 0,96 desde el indicador (curva de cajón). Cualquier tecla llama a
  * finish(): la animación salta al estado final y nada bloquea la rueda.
+ *
+ * Screen stack with back and forth. Only the top screen is in the view hierarchy
+ * (plus the one leaving, while it animates). Animations: levels 24 px in 140 ms
+ * (exit curve), Now Playing 220 / 180 ms with 0.96 scale from the indicator
+ * (drawer curve). Any key calls finish(): the animation jumps to its final state
+ * and nothing blocks the wheel.
  */
 public final class Nav {
     public static final int NONE = 0, PUSH = 1, POP = 2, NP_IN = 3, NP_OUT = 4, FADE = 5;
 
     private final FrameLayout root;
     private final ArrayList<Screen> stack = new ArrayList<>();
-    /** Pila a la que vuelve la ida y vuelta (⏯ largo). */
+    /** Pila a la que vuelve la ida y vuelta (⏯ largo). · Stack the back-and-forth returns to (long ⏯). */
     public List<Screen> ret;
     private ValueAnimator anim;
     private float pivotX = 440, pivotY = 18;
 
     public Nav(FrameLayout root) { this.root = root; }
 
-    /** Punto desde el que crece la siguiente transición de Now Playing (y al que vuelve). */
+    /** Punto desde el que crece la siguiente transición de Now Playing (y al que vuelve). · Point from which the next Now Playing transition grows (and returns to). */
     public void origin(float x, float y) { pivotX = x; pivotY = y; }
 
     public Screen top() { return stack.isEmpty() ? null : stack.get(stack.size() - 1); }
@@ -52,7 +58,7 @@ public final class Nav {
     public boolean pop() {
         if (stack.size() <= 1) return false;
         Screen old = stack.remove(stack.size() - 1);
-        // Now Playing vuelve por el mismo camino por el que entró (escala hacia su origen).
+        // Now Playing vuelve por el mismo camino por el que entró (escala hacia su origen). · Now Playing returns the same way it came in (scales toward its origin).
         swap(old, top(), old.isNowPlaying() ? NP_OUT : POP);
         return true;
     }
@@ -65,7 +71,7 @@ public final class Nav {
         swap(old, top(), POP);
     }
 
-    /** Reemplaza toda la pila (vuelta de Now Playing, arranque). */
+    /** Reemplaza toda la pila (vuelta de Now Playing, arranque). · Replaces the whole stack (return from Now Playing, startup). */
     public void setStack(List<Screen> screens, int how) {
         Screen old = top();
         stack.clear();
@@ -89,7 +95,7 @@ public final class Nav {
             now.bringToFront();
             return;
         }
-        // Las salidas animan la vista vieja por encima; las entradas, la nueva.
+        // Las salidas animan la vista vieja por encima; las entradas, la nueva. · Exits animate the old view on top; entries animate the new one.
         final boolean leaving = how == POP || how == NP_OUT;
         final View moving = leaving ? old : now;
         moving.bringToFront();
@@ -105,7 +111,7 @@ public final class Nav {
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator a) {
                 float t = (Float) a.getAnimatedValue();
-                float k = leaving ? 1f - t : t;                 // 1 = visible del todo
+                float k = leaving ? 1f - t : t;                 // 1 = visible del todo · 1 = fully visible
                 moving.setAlpha(k);
                 if (type == PUSH || type == POP) moving.setTranslationX((1f - k) * 24f);
                 if (type == NP_IN || type == NP_OUT) {

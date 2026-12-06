@@ -17,12 +17,20 @@ import java.util.zip.Inflater;
  * El texto se reflua: las líneas de un párrafo se unen y un salto mayor que el
  * interlineado abre párrafo nuevo. Las imágenes se omiten. Se lee del archivo
  * por partes (RandomAccessFile), nunca entero: los hay de cientos de MB.
+ *
+ * PDF, text only: Android 4.2 has no PdfRenderer. It reads the xref table (or the
+ * PDF 1.5 xref stream, with object streams), walks the page tree and, for each
+ * page, interprets the text operators (Tj, TJ, ', ", Td, Tm, T*) with each font's
+ * encoding (ToUnicode, WinAnsi or Differences). The text is reflowed: lines in a
+ * paragraph are joined and a gap larger than the line spacing opens a new
+ * paragraph. Images are skipped. The file is read in parts (RandomAccessFile),
+ * never whole: some are hundreds of MB.
  */
 final class Pdf extends Book {
     private final RandomAccessFile f;
     private final long len;
     private final HashMap<Integer, Long> offsets = new HashMap<>();
-    /** Objetos dentro de flujos de objetos: número → {flujo, índice}. */
+    /** Objetos dentro de flujos de objetos: número → {flujo, índice}. · Objects inside object streams: number → {stream, index}. */
     private final HashMap<Integer, int[]> inStream = new HashMap<>();
     private final List<Map<String, Object>> pages = new ArrayList<>();
     private final List<Map<String, Object>> pageRes = new ArrayList<>();
@@ -56,7 +64,7 @@ final class Pdf extends Book {
 
     @Override public void close() { try { f.close(); } catch (Exception ignored) {} }
 
-    // --- Estructura ---------------------------------------------------------------------
+    // --- Estructura · Structure -----------------------------------------------------------
     private void readXref() throws Exception {
         int tail = (int) Math.min(len, 2048);
         byte[] b = readAt(len - tail, tail);
@@ -77,7 +85,7 @@ final class Pdf extends Book {
         if (trailer == null) throw new IllegalStateException("PDF sin trailer");
     }
 
-    /** Una sección xref (tabla clásica o flujo); lo ya visto (más nuevo) se conserva. */
+    /** Una sección xref (tabla clásica o flujo); lo ya visto (más nuevo) se conserva. · One xref section (classic table or stream); what was already seen (newer) is kept. */
     @SuppressWarnings("unchecked")
     private Map<String, Object> readXrefAt(long at) throws Exception {
         byte[] head = readAt(at, (int) Math.min(len - at, 64));
@@ -94,7 +102,7 @@ final class Pdf extends Book {
                         int cnt = ((Number) lx.next()).intValue();
                         for (int i = 0; i < cnt; i++) {
                             long off = ((Number) lx.next()).longValue();
-                            lx.next();                                   // generación
+                            lx.next();                                   // generación · generation
                             Op type = (Op) lx.next();
                             int num = start + i;
                             if (type.name.equals("n") && !offsets.containsKey(num) && !inStream.containsKey(num)) offsets.put(num, off);
@@ -106,7 +114,7 @@ final class Pdf extends Book {
                 }
             }
         }
-        // Flujo xref (PDF 1.5).
+        // Flujo xref (PDF 1.5). · Xref stream (PDF 1.5).
         Obj o = parseObjAt(at);
         Map<String, Object> d = (Map<String, Object>) o.value;
         byte[] data = streamData(o);
@@ -154,7 +162,7 @@ final class Pdf extends Book {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> toMap(Object o) { return o instanceof Map ? (Map<String, Object>) o : null; }
 
-    // --- Objetos -------------------------------------------------------------------------
+    // --- Objetos · Objects ------------------------------------------------------------------
     static final class Ref { final int num; Ref(int n) { num = n; } }
     static final class Op { final String name; Op(String n) { name = n; } }
     static final class Name { final String name; Name(String n) { name = n; } }
@@ -168,7 +176,7 @@ final class Pdf extends Book {
     }
     static final class Obj { Object value; long streamAt = -1; byte[] inline; }
     static final class Eof extends RuntimeException {
-        @Override public synchronized Throwable fillInStackTrace() { return this; }   // se lanza a menudo: sin pila
+        @Override public synchronized Throwable fillInStackTrace() { return this; }   // se lanza a menudo: sin pila · thrown often: no stack trace
     }
 
     private final HashMap<Integer, Object> cache = new HashMap<>();
@@ -182,7 +190,7 @@ final class Pdf extends Book {
         if (cache.containsKey(num)) return cache.get(num);
         Obj o = obj(num);
         Object v = o == null ? null : o.value;
-        // Los flujos no se guardan (pueden ser enormes); los diccionarios sí.
+        // Los flujos no se guardan (pueden ser enormes); los diccionarios sí. · Streams are not cached (they can be huge); dictionaries are.
         if (o != null && o.streamAt < 0 && o.inline == null) { if (cache.size() > 4000) cache.clear(); cache.put(num, v); }
         return v;
     }
@@ -209,7 +217,7 @@ final class Pdf extends Book {
         return o;
     }
 
-    /** «n g obj … endobj» en el archivo; para un flujo, recuerda dónde empiezan sus datos. */
+    /** «n g obj … endobj» en el archivo; para un flujo, recuerda dónde empiezan sus datos. · «n g obj … endobj» in the file; for a stream, it remembers where its data starts. */
     private Obj parseObjAt(long at) throws Exception {
         int size = 4096;
         while (true) {
@@ -239,7 +247,7 @@ final class Pdf extends Book {
         }
     }
 
-    /** Datos de un flujo, ya descomprimidos (Flate, con predictor PNG). null si el filtro no se sabe. */
+    /** Datos de un flujo, ya descomprimidos (Flate, con predictor PNG). null si el filtro no se sabe. · Stream data, already decompressed (Flate, with PNG predictor). null if the filter is unknown. */
     @SuppressWarnings("unchecked")
     private byte[] streamData(Obj o) throws Exception {
         if (o.inline != null) return o.inline;
@@ -247,7 +255,7 @@ final class Pdf extends Book {
         Object l = resolve(d.get("Length"));
         int length = l instanceof Number ? ((Number) l).intValue() : 0;
         if (length <= 0 || o.streamAt + length > len) {
-            // Longitud mal puesta: hasta «endstream».
+            // Longitud mal puesta: hasta «endstream». · Wrong length: read up to «endstream».
             length = findEndstream(o.streamAt);
         }
         byte[] raw = readAt(o.streamAt, length);
@@ -288,7 +296,7 @@ final class Pdf extends Book {
                 out.write(buf, 0, n);
             }
         } catch (java.util.zip.DataFormatException ignored) {
-            // Flujo dañado: lo que se pudo.
+            // Flujo dañado: lo que se pudo. · Damaged stream: whatever could be read.
         } finally {
             inf.end();
         }
@@ -335,7 +343,7 @@ final class Pdf extends Book {
         return b;
     }
 
-    // --- Léxico ---------------------------------------------------------------------------
+    // --- Léxico · Lexer --------------------------------------------------------------------
     static final class Lexer {
         final byte[] b;
         int i;
@@ -359,7 +367,7 @@ final class Pdf extends Book {
             }
         }
 
-        /** Un valor completo: con «n g R» como referencia. */
+        /** Un valor completo: con «n g R» como referencia. · A complete value: with «n g R» as a reference. */
         Object value() {
             Object o = next();
             if (o instanceof Number) {
@@ -376,7 +384,7 @@ final class Pdf extends Book {
             return o;
         }
 
-        /** Siguiente símbolo: número, nombre, cadena, lista, diccionario u operador. */
+        /** Siguiente símbolo: número, nombre, cadena, lista, diccionario u operador. · Next token: number, name, string, list, dictionary or operator. */
         Object next() {
             skipWs();
             int c = peek();
@@ -482,7 +490,7 @@ final class Pdf extends Book {
             return out.toByteArray();
         }
 
-        /** Tras «ID» de una imagen en línea: salta los datos hasta «EI». */
+        /** Tras «ID» de una imagen en línea: salta los datos hasta «EI». · After an inline image's «ID»: skips the data up to «EI». */
         void skipInlineImage() {
             i++;
             while (i + 2 < b.length) {
@@ -493,13 +501,13 @@ final class Pdf extends Book {
         }
     }
 
-    // --- Fuentes -------------------------------------------------------------------------
+    // --- Fuentes · Fonts --------------------------------------------------------------------
     static final class Font {
         int bytes = 1;
         final HashMap<Integer, String> map = new HashMap<>();
         final HashMap<Integer, Double> widths = new HashMap<>();
-        double dw = 500;          // ancho por omisión (milésimas del cuerpo)
-        boolean noMap;            // Type0 sin ToUnicode: no se puede saber qué letras son
+        double dw = 500;          // ancho por omisión (milésimas del cuerpo) · default width (thousandths of the size)
+        boolean noMap;            // Type0 sin ToUnicode: no se puede saber qué letras son · Type0 without ToUnicode: the letters cannot be known
 
         int code(byte[] s, int k) { return bytes == 2 ? (s[k] & 0xff) << 8 | (s[k + 1] & 0xff) : s[k] & 0xff; }
 
@@ -515,7 +523,7 @@ final class Pdf extends Book {
         }
     }
 
-    /** WinAnsiEncoding (cp1252); lo que no hay, espacio. */
+    /** WinAnsiEncoding (cp1252); lo que no hay, espacio. · WinAnsiEncoding (cp1252); missing characters become spaces. */
     private static final String WIN;
     static {
         StringBuilder s = new StringBuilder();
@@ -559,7 +567,7 @@ final class Pdf extends Book {
             ft.noMap = true;
         }
         if (type0) {
-            ft.bytes = 2;                      // Identity-H: dos bytes por letra, diga lo que diga la CMap
+            ft.bytes = 2;                      // Identity-H: dos bytes por letra, diga lo que diga la CMap · Identity-H: two bytes per letter, whatever the CMap says
             ft.dw = 1000;
             Object desc = resolve(d.get("DescendantFonts"));
             Map<String, Object> cid = desc instanceof List && !((List<Object>) desc).isEmpty() ? toMap(resolve(((List<Object>) desc).get(0))) : null;
@@ -663,7 +671,7 @@ final class Pdf extends Book {
                         || op.equals("begincmap") || op.equals("usecmap")) ops.clear();
             }
         } catch (RuntimeException ignored) {
-            // CMap rota: lo leído hasta ahí.
+            // CMap rota: lo leído hasta ahí. · Broken CMap: whatever was read up to there.
         }
     }
 
@@ -678,14 +686,14 @@ final class Pdf extends Book {
         return new String(b, 0, b.length & ~1, Charset.forName("UTF-16BE"));
     }
 
-    // --- Texto de una página -------------------------------------------------------------
-    /** Matriz afín de PDF [a b c d e f]. */
+    // --- Texto de una página · Text of a page ----------------------------------------------
+    /** Matriz afín de PDF [a b c d e f]. · PDF affine matrix [a b c d e f]. */
     static final class M {
         double a = 1, b, c, d = 1, e, f;
         M() {}
         M(double a, double b, double c, double d, double e, double f) { this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f; }
         M copy() { return new M(a, b, c, d, e, f); }
-        /** this × o (primero this, luego o). */
+        /** this × o (primero this, luego o). · this × o (first this, then o). */
         M times(M o) {
             return new M(a * o.a + b * o.c, a * o.b + b * o.d, c * o.a + d * o.c, c * o.b + d * o.d,
                     e * o.a + f * o.c + o.e, e * o.b + f * o.d + o.f);
@@ -697,6 +705,9 @@ final class Pdf extends Book {
     /**
      * Un trazado: segmentos {0, x, y} mover, {1, x, y} línea, {2, x1, y1, x2, y2, x3, y3}
      * curva y {3} cerrar, en el espacio de usuario (la matriz va aparte).
+     *
+     * A path: segments {0, x, y} move, {1, x, y} line, {2, x1, y1, x2, y2, x3, y3}
+     * curve and {3} close, in user space (the matrix is separate).
      */
     static final class PPath {
         final ArrayList<double[]> seg = new ArrayList<>();
@@ -704,19 +715,19 @@ final class Pdf extends Book {
         boolean isEmpty() { return seg.isEmpty(); }
     }
 
-    /** Quien dibuja una página (en Android: un Canvas). m lleva del espacio de usuario a la página (y hacia arriba). */
+    /** Quien dibuja una página (en Android: un Canvas). m lleva del espacio de usuario a la página (y hacia arriba). · Whoever draws a page (in Android: a Canvas). m maps user space to the page (y up). */
     interface Painter {
         void fill(double[] m, PPath p, int argb, boolean evenOdd);
         void stroke(double[] m, PPath p, int argb, double width);
-        /** Imagen ARGB de w × h; m lleva el cuadrado unidad a la página (como en PDF). */
+        /** Imagen ARGB de w × h; m lleva el cuadrado unidad a la página (como en PDF). · ARGB image of w × h; m maps the unit square to the page (as in PDF). */
         void image(double[] m, int[] argb, int w, int h);
-        /** Recorte (con save y restore, como q y Q). */
+        /** Recorte (con save y restore, como q y Q). · Clip (with save and restore, like q and Q). */
         void clip(double[] m, PPath p, boolean evenOdd);
         void save();
         void restore();
     }
 
-    /** Origen, ancho y alto de la página (MediaBox). */
+    /** Origen, ancho y alto de la página (MediaBox). · Page origin, width and height (MediaBox). */
     double[] pageSize(int i) throws Exception {
         Object mb = null;
         Map<String, Object> d = pages.get(i);
@@ -729,7 +740,7 @@ final class Pdf extends Book {
         return new double[]{0, 0, 612, 792};
     }
 
-    /** Cuántas imágenes dibuja la página (para decidir entre texto e imagen). */
+    /** Cuántas imágenes dibuja la página (para decidir entre texto e imagen). · How many images the page draws (to decide between text and image). */
     int imageCount(int i) throws Exception {
         byte[] content = contents(pages.get(i).get("Contents"));
         if (content == null) return 0;
@@ -738,7 +749,7 @@ final class Pdf extends Book {
         return w.images;
     }
 
-    /** Dibuja rellenos e imágenes de la página; scale = píxeles por punto, para reducir las imágenes. */
+    /** Dibuja rellenos e imágenes de la página; scale = píxeles por punto, para reducir las imágenes. · Draws the page's fills and images; scale = pixels per point, to downscale images. */
     void paint(int i, Painter p, double scale) throws Exception {
         byte[] content = contents(pages.get(i).get("Contents"));
         if (content == null) return;
@@ -757,6 +768,9 @@ final class Pdf extends Book {
                 .replace("\uFB04", "ffl").replace("\uFB05", "st").replace("\uFB06", "st").replace("\u00AD", "");
         // Zona privada U+E000: en algunas fuentes es la ligadura «Th» (delante de minúscula); si no, un guion.
         // Ligaduras de fuentes de Adobe en la zona privada (sin ToUnicode útil): ft, tt, Th.
+        //
+        // Private-use area U+E000: in some fonts it is the «Th» ligature (before a lowercase letter); otherwise, a dash.
+        // Adobe font ligatures in the private-use area (without useful ToUnicode): ft, tt, Th.
         s = s.replace("\uE001", "ft").replace("\uE002", "tt").replace("\uE003", "Th");
         s = s.replaceAll("\uE000(?=\\p{Ll})", "Th").replace("\uE000", "\u2014");
         return s.replaceAll("[ \\t\\x0B\\f\\r]+", " ").replaceAll(" *\n *", "\n").replaceAll("\n{3,}", "\n\n").trim();
@@ -784,6 +798,10 @@ final class Pdf extends Book {
      * Un recorrido de la página. Con out, reflúe el texto: compara dónde empieza
      * cada trozo con dónde acabó el anterior, en el espacio de la página.
      * Con painter, dibuja rellenos e imágenes.
+     *
+     * One page walk. With out, it reflows text: compares where each chunk starts
+     * with where the previous one ended, in page space. With painter, it draws
+     * fills and images.
      */
     private static final class Walk {
         final StringBuilder out;
@@ -794,14 +812,14 @@ final class Pdf extends Book {
 
         Walk(StringBuilder out, Painter painter, double scale) { this.out = out; this.painter = painter; this.scale = scale; }
 
-        /** Antes de un trozo de texto que empieza en (x, y) de la página, con cuerpo size. */
+        /** Antes de un trozo de texto que empieza en (x, y) de la página, con cuerpo size. · Before a text chunk starting at (x, y) on the page, with font size size. */
         void at(double x, double y, double size) {
             if (Double.isNaN(lastX)) return;
             double sz = Math.max(1, (size + lastSize) * 0.5);
             double dy = lastY - y;
             if (Math.abs(dy) < sz * 0.45) {
                 if (x - lastX > sz * 0.25) space();
-                else if (x < lastX - sz * 4) lineBreak();         // vuelve atrás a la misma altura: otra columna
+                else if (x < lastX - sz * 4) lineBreak();         // vuelve atrás a la misma altura: otra columna · jumps back at the same height: another column
             } else {
                 double step = Math.abs(dy);
                 if (dy > 0 && (gap == 0 || step < gap)) gap = step;
@@ -816,7 +834,7 @@ final class Pdf extends Book {
             if (n > 0 && out.charAt(n - 1) != ' ' && out.charAt(n - 1) != '\n') out.append(' ');
         }
 
-        /** Fin de línea dentro de un párrafo: palabra cortada con guion se une. */
+        /** Fin de línea dentro de un párrafo: palabra cortada con guion se une. · End of line within a paragraph: a hyphenated word is joined. */
         void lineBreak() {
             int n = out.length();
             if (n > 1 && out.charAt(n - 1) == '-' && Character.isLetter(out.charAt(n - 2))) out.setLength(n - 1);
@@ -831,7 +849,7 @@ final class Pdf extends Book {
         }
     }
 
-    /** Estado gráfico que importa aquí. */
+    /** Estado gráfico que importa aquí. · Graphics state that matters here. */
     private static final class G {
         M ctm = new M();
         int fill = 0xFF000000, stroke = 0xFF000000;
@@ -945,7 +963,7 @@ final class Pdf extends Book {
         }
     }
 
-    /** Un trozo de texto: lo escribe (si se reflúe) y avanza la matriz de texto. */
+    /** Un trozo de texto: lo escribe (si se reflúe) y avanza la matriz de texto. · A text chunk: writes it (if reflowing) and advances the text matrix. */
     private void show(byte[] s, M tm, G g, Walk w) {
         Font f = g.font;
         M dev = tm.times(g.ctm);
@@ -999,7 +1017,7 @@ final class Pdf extends Book {
         return rgb((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k));
     }
 
-    /** sc / scn: 1, 3 o 4 números (gris, RGB, CMYK); con patrones se queda el color de antes. */
+    /** sc / scn: 1, 3 o 4 números (gris, RGB, CMYK); con patrones se queda el color de antes. · sc / scn: 1, 3 or 4 numbers (gray, RGB, CMYK); with patterns it keeps the previous color. */
     private static int anyColor(List<Object> st, int old) {
         int nums = 0;
         for (int i = st.size() - 1; i >= 0 && st.get(i) instanceof Number; i--) nums++;
@@ -1011,11 +1029,15 @@ final class Pdf extends Book {
 
     private static int clamp(double v) { return (int) Math.round(Math.max(0, Math.min(1, v)) * 255); }
 
-    // --- Imágenes ---------------------------------------------------------------------------
+    // --- Imágenes · Images ------------------------------------------------------------------
     /**
      * Imagen de 8 bits (RGB, gris, CMYK o indexada) con Flate, con su SMask como
      * alfa. Se reduce por un factor entero para no pasar del tamaño en pantalla:
      * una imagen de 904 × 1308 a un tercio de página no necesita más de 300 px.
+     *
+     * 8-bit image (RGB, gray, CMYK or indexed) with Flate, with its SMask as alpha.
+     * Downscaled by an integer factor so it does not exceed its on-screen size: a
+     * 904 × 1308 image at a third of a page needs no more than 300 px.
      */
     @SuppressWarnings("unchecked")
     private int[] decodeImage(Obj o, Map<String, Object> d, M ctm, double scale, int[] wh) throws Exception {
@@ -1025,7 +1047,7 @@ final class Pdf extends Book {
         Object filter = resolve(d.get("Filter"));
         String fname = filter instanceof Name ? ((Name) filter).name
                 : filter instanceof List && ((List<?>) filter).size() == 1 && ((List<?>) filter).get(0) instanceof Name ? ((Name) ((List<?>) filter).get(0)).name : "";
-        if (filter != null && !fname.equals("FlateDecode")) return null;   // JPEG y otros: aún no
+        if (filter != null && !fname.equals("FlateDecode")) return null;   // JPEG y otros: aún no · JPEG and others: not yet
         Object cs = resolve(d.get("ColorSpace"));
         byte[] palette = null;
         int palComps = 3;
@@ -1053,7 +1075,7 @@ final class Pdf extends Book {
         else if (csName.equals("Indexed")) { comps = 1; if (palette == null) return null; }
         else comps = 3;
 
-        // Factor de reducción: lo que ocupa en pantalla.
+        // Factor de reducción: lo que ocupa en pantalla. · Downscale factor: its on-screen size.
         double devW = Math.hypot(ctm.a, ctm.b) * scale, devH = Math.hypot(ctm.c, ctm.d) * scale;
         int step = (int) Math.max(1, Math.min(w / Math.max(1, devW), h / Math.max(1, devH)));
         int ow = (w + step - 1) / step, oh = (h + step - 1) / step;
@@ -1082,7 +1104,7 @@ final class Pdf extends Book {
             }
         }
         data = null;
-        // SMask: canal alfa en gris (puede tener otro tamaño).
+        // SMask: canal alfa en gris (puede tener otro tamaño). · SMask: alpha channel in gray (may have a different size).
         Object sm = d.get("SMask");
         if (sm instanceof Ref) {
             Obj so = obj(((Ref) sm).num);

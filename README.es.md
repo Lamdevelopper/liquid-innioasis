@@ -66,6 +66,15 @@ Gestos y pantallas:
 - Bloquear botones, en el menú ⋯, hace que ningún botón responda hasta que mantienes ↩. Mantener el centro sigue apagando la pantalla.
 - Con la pantalla apagada siguen funcionando ⏮ ⏭ ⏯ y el volumen.
 
+## Tus propios fondos
+
+1. Conecta el Y1 al ordenador y abre su tarjeta.
+2. Crea la carpeta `Liquid/Wallpapers` (puede que ya exista).
+3. Copia ahí tus imágenes en PNG o JPG. Sirve cualquier tamaño: Liquid las recorta a 4:3 desde el centro y las escala a la pantalla de 480 × 360.
+4. En el Y1, ve a Ajustes → Pantalla → Fondo. Tus imágenes salen al final de la lista, con el nombre del archivo y una vista previa. Pulsa el centro para usar una.
+
+El vidrio y el texto se adaptan solos a cada imagen. Para quitar un fondo, borra su archivo.
+
 ## Instalar
 
 Liquid Y1 aparecerá en [Updater CE](https://github.com/y1-community/updater-ce-neo) como instalación limpia. Todavía no está en la lista.

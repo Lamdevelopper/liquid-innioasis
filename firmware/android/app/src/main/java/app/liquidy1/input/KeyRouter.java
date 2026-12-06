@@ -16,6 +16,16 @@ import app.liquidy1.Prefs;
  * MEDIA_PLAY/PAUSE, y el volumen como VOLUME_* o como DPAD_UP/DOWN. Por eso,
  * si la tecla viene del teclado interno («mtk-kpd»), se traduce por escáner
  * físico, que no cambia. Lo demás (mandos, emulador) va por código de tecla.
+ *
+ * Translates Y1 keys into Liquid Y1 buttons, with short press, long press (400 ms)
+ * and the center thresholds. Same map as the simulator.
+ *
+ * The firmware changes keylayout depending on the launcher (Stock.kl or
+ * Rockbox.kl): the same wheel notch arrives as DPAD_LEFT/RIGHT or as
+ * MEDIA_PLAY/PAUSE, and volume as VOLUME_* or as DPAD_UP/DOWN. So, if the key
+ * comes from the internal keypad («mtk-kpd»), it is translated by physical
+ * scancode, which does not change. The rest (controllers, emulator) goes by key
+ * code.
  */
 public final class KeyRouter {
 
@@ -34,30 +44,30 @@ public final class KeyRouter {
     }
 
     public static final long HOLD_MS = 400;
-    public static final long SCREEN_OFF_MS = 2000;   // apagar la pantalla (antes 3 s)
-    /** Centro mantenido 5 s: apaga el Y1 (la barra se llena de los 3 a los 5 s). */
+    public static final long SCREEN_OFF_MS = 2000;   // apagar la pantalla (antes 3 s) · turn the screen off (was 3 s)
+    /** Centro mantenido 5 s: apaga el Y1 (la barra se llena de los 3 a los 5 s). · Center held 5 s: turns the Y1 off (the bar fills from 3 to 5 s). */
     public static final long POWER_OFF_MS = 5000;
-    /** ↩ mantenido estos segundos: cambia entre Liquid y el launcher de serie. */
+    /** ↩ mantenido estos segundos: cambia entre Liquid y el launcher de serie. · ↩ held this many seconds: switches between Liquid and the stock launcher. */
     public static final int SWITCH_S = 5;
 
     public interface Listener {
-        /** Un paso de la rueda. dir: +1 abajo, −1 arriba. speed: pasos en los últimos 260 ms. */
+        /** Un paso de la rueda. dir: +1 abajo, −1 arriba. speed: pasos en los últimos 260 ms. · One wheel step. dir: +1 down, −1 up. speed: steps in the last 260 ms. */
         void onWheel(int dir, int speed);
         void onPress(int btn);
-        /** Se cumple la pulsación larga (400 ms) con el botón aún pulsado. */
+        /** Se cumple la pulsación larga (400 ms) con el botón aún pulsado. · The long press (400 ms) is reached with the button still held. */
         void onHold(int btn);
-        /** Centro mantenido SCREEN_OFF_MS (2 s): apagar la pantalla. */
+        /** Centro mantenido SCREEN_OFF_MS (2 s): apagar la pantalla. · Center held SCREEN_OFF_MS (2 s): turn the screen off. */
         void onCenterLong3s();
-        /** Centro mantenido 5 s: apagar el aparato. */
+        /** Centro mantenido 5 s: apagar el aparato. · Center held 5 s: turn the device off. */
         void onCenterLong5s();
-        /** ↩ sigue mantenido: segundos que lleva (2…5). A los 5 s, cambio de launcher. */
+        /** ↩ sigue mantenido: segundos que lleva (2…5). A los 5 s, cambio de launcher. · ↩ still held: seconds so far (2…5). At 5 s, launcher switch. */
         void onBackStillHeld(int seconds);
         void onRelease(int btn, boolean wasHold, long heldMs);
-        /** Volumen lateral (en el layout de Rockbox llega como DPAD_UP/DOWN). */
+        /** Volumen lateral (en el layout de Rockbox llega como DPAD_UP/DOWN). · Side volume (in the Rockbox layout it arrives as DPAD_UP/DOWN). */
         void onVolume(int dir);
     }
 
-    /** Para «Prueba de botones»: ve todo antes de traducir. */
+    /** Para «Prueba de botones»: ve todo antes de traducir. · For «Prueba de botones»: sees everything before translation. */
     public interface RawSpy {
         void onRaw(KeyEvent e, String meaning);
     }
@@ -97,7 +107,7 @@ public final class KeyRouter {
 
     public void setSpy(RawSpy s) { spy = s; }
 
-    /** Devuelve true si la tecla es nuestra. */
+    /** Devuelve true si la tecla es nuestra. · Returns true if the key is ours. */
     public boolean dispatch(KeyEvent e) {
         int k = classify(e);
         if (spy != null && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) spy.onRaw(e, meaning(k));
@@ -108,13 +118,13 @@ public final class KeyRouter {
         int wheel = k == WHEEL_UP ? -1 : k == WHEEL_DOWN ? 1 : 0;
         int btn = wheel != 0 ? NONE : k;
         if (wheel != 0) {
-            // La rueda manda un DOWN por muesca; el UP no cuenta.
+            // La rueda manda un DOWN por muesca; el UP no cuenta. · The wheel sends one DOWN per notch; UP does not count.
             if (e.getAction() == KeyEvent.ACTION_DOWN) l.onWheel(Prefs.wheelInvert() ? -wheel : wheel, speed());
             return true;
         }
         if (btn == NONE) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            if (e.getRepeatCount() > 0 || heldBtn == btn) return true;   // repetición automática
+            if (e.getRepeatCount() > 0 || heldBtn == btn) return true;   // repetición automática · auto-repeat
             if (heldBtn != NONE) cancelHold();
             heldBtn = btn;
             heldAt = SystemClock.uptimeMillis();
@@ -159,14 +169,14 @@ public final class KeyRouter {
         InputDevice d = e.getDevice();
         if (d == null || d.getName() == null) return false;
         String name = d.getName().toLowerCase();
-        // «mtk-kpd», «mtk-tpd» y «mtk-tpd-kpd»: los tres son controles del propio Y1.
+        // «mtk-kpd», «mtk-tpd» y «mtk-tpd-kpd»: los tres son controles del propio Y1. · «mtk-kpd», «mtk-tpd» and «mtk-tpd-kpd»: all three are Y1's own controls.
         return name.startsWith("mtk-") || name.contains("keypad");
     }
 
-    /** Escáner físico del teclado del Y1 → botón. Sacado de Stock.kl y Rockbox.kl. */
+    /** Escáner físico del teclado del Y1 → botón. Sacado de Stock.kl y Rockbox.kl. · Y1 keypad physical scancode → button. Taken from Stock.kl and Rockbox.kl. */
     private static int byScanCode(int scan) {
         switch (scan) {
-            // Medido en un Y1 tipo A: la rueda, ↩ y ⏯ llegan por «mtk-tpd»; el centro, por «mtk-kpd».
+            // Medido en un Y1 tipo A: la rueda, ↩ y ⏯ llegan por «mtk-tpd»; el centro, por «mtk-kpd». · Measured on a type-A Y1: the wheel, ↩ and ⏯ arrive through «mtk-tpd»; the center, through «mtk-kpd».
             case 103: return WHEEL_UP;      // Stock: DPAD_LEFT · Rockbox: MEDIA_PLAY
             case 108: return WHEEL_DOWN;    // Stock: DPAD_RIGHT · Rockbox: MEDIA_PAUSE
             case 105: return PREV;          // MEDIA_PREVIOUS
@@ -178,13 +188,13 @@ public final class KeyRouter {
             case 164: return PLAY;          // MEDIA_PLAY_PAUSE (mtk-tpd)
             case 102:                       // MOVE_HOME
             case 107:                       // MOVE_END
-            case 139:                       // MENU: por si ⏯ llega por mtk-kpd
+            case 139:                       // MENU: por si ⏯ llega por mtk-kpd · MENU: in case ⏯ arrives through mtk-kpd
                 return PLAY;
         }
         return NONE;
     }
 
-    /** Traduce una tecla a botón, rueda o volumen. Público para el receptor multimedia. */
+    /** Traduce una tecla a botón, rueda o volumen. Público para el receptor multimedia. · Translates a key to button, wheel or volume. Public for the media receiver. */
     public static int classify(KeyEvent e) {
         if (fromKeypad(e)) {
             int k = byScanCode(e.getScanCode());
@@ -219,6 +229,6 @@ public final class KeyRouter {
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 return PLAY;
         }
-        return NONE;   // volumen de otros dispositivos: lo gestiona el sistema
+        return NONE;   // volumen de otros dispositivos: lo gestiona el sistema · other devices' volume: managed by the system
     }
 }

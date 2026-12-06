@@ -27,6 +27,21 @@ import app.liquidy1.media.Sound;
  * - Vidrio líquido: la hoja se hornea una vez con refracción real
  *   (GlassBake.sheet) y la lente es la gota de las listas, sobre un muelle,
  *   refractando la hoja. Con la rueda rápida o «Menos movimiento», directa.
+ *
+ * Equalizer: centered sheet to choose the preset. With the Liquid engine, the
+ * sound profiles (audio/Perfiles): the curve is the real response of their
+ * filters and below the title it says what each one does.
+ *
+ * - It grows out of the control that opened it (the «Sonido» pill in Control
+ *   Center or the Settings row) and closes the same way: 0.9 → 1 with a fade,
+ *   240 / 180 ms, drawer curve, no bounce.
+ * - Continuous response: turning makes the preset sound already. Center saves
+ *   it; ↩ returns to the previous one.
+ * - At the top, the real curve of each preset (the Y1 equalizer bands, read from
+ *   the system), to understand what it does before choosing.
+ * - Liquid glass: the sheet is baked once with real refraction
+ *   (GlassBake.sheet) and the lens is the lists' drop, on a spring, refracting
+ *   the sheet. With a fast wheel or «Menos movimiento», direct.
  */
 public final class EqSheet extends View {
     private static final float X = 70, Y = 22, W = 340, H = 316;
@@ -35,7 +50,7 @@ public final class EqSheet extends View {
 
     private final LiquidActivity app;
     private final Anim openA = new Anim(0), curveA = new Anim(1);
-    /** Posición de la lente en px desde LIST_Y (muelle 0,72 / 0,24 s, como en las listas). */
+    /** Posición de la lente en px desde LIST_Y (muelle 0,72 / 0,24 s, como en las listas). · Lens position in px from LIST_Y (spring 0.72 / 0.24 s, as in the lists). */
     private final Spring lensS = new Spring(0, 0.72f, 0.24f);
     private static Bitmap bake;
     private static String bakeKey;
@@ -43,10 +58,10 @@ public final class EqSheet extends View {
     private boolean open;
     private float ox = 240, oy = 180;
     private int original, sel, top;
-    private short[] fromLv, toLv;            // curva que se ve: interpola de una a otra
+    private short[] fromLv, toLv;            // curva que se ve: interpola de una a otra · curve shown: interpolates from one to the other
     private final RectF r = new RectF();
 
-    // Motor Liquid: perfiles. Si lo que suena está personalizado, la primera fila es «Personalizado».
+    // Motor Liquid: perfiles. Si lo que suena está personalizado, la primera fila es «Personalizado». · Liquid engine: profiles. If what is playing is customized, the first row is «Personalizado».
     private boolean liquid, custom;
     private int[] foto;
     private static final int PTS = 64;
@@ -62,7 +77,7 @@ public final class EqSheet extends View {
         postDelayed(new Runnable() { @Override public void run() { bake(); } }, 2500);
     }
 
-    /** Hornea la hoja en un hilo aparte; hasta que esté, se dibuja el panel de siempre. */
+    /** Hornea la hoja en un hilo aparte; hasta que esté, se dibuja el panel de siempre. · Bakes the sheet on a separate thread; until it is ready, the usual panel is drawn. */
     private void bake() {
         final String key = Prefs.wallpaper();
         if (baking || (bake != null && key.equals(bakeKey))) return;
@@ -85,7 +100,7 @@ public final class EqSheet extends View {
 
     public boolean isOpen() { return open; }
 
-    /** Abre desde (x, y): el centro del control que la pidió. */
+    /** Abre desde (x, y): el centro del control que la pidió. · Opens from (x, y): the center of the control that asked for it. */
     public void openFrom(float x, float y) {
         if (open) return;
         open = true;
@@ -101,7 +116,7 @@ public final class EqSheet extends View {
             System.arraycopy(toDb, 0, fromDb, 0, PTS);
         } else {
             original = Sound.preset();
-            sel = original + 1;              // 0 = Apagado
+            sel = original + 1;              // 0 = Apagado · 0 = Apagado
         }
         top = Math.max(0, Math.min(sel - 1, count() - VISIBLE));
         lensS.snap((sel - top) * ROW);
@@ -127,7 +142,7 @@ public final class EqSheet extends View {
 
     private int count() { return liquid ? Perfiles.TODOS.size() + (custom ? 1 : 0) : Sound.presets().length + 1; }
 
-    /** Fila → perfil (−1: «Personalizado», lo que había). */
+    /** Fila → perfil (−1: «Personalizado», lo que había). · Row → profile (−1: «Personalizado», what was there). */
     private int perfil(int i) { return custom ? i - 1 : i; }
 
     private String label(int i) {
@@ -135,7 +150,7 @@ public final class EqSheet extends View {
         return i == 0 ? "Apagado" : Sound.presets()[i - 1];
     }
 
-    /** La fila que estaba guardada al abrir (lleva un punto). */
+    /** La fila que estaba guardada al abrir (lleva un punto). · The row that was saved on open (has a dot). */
     private int savedRow() { return liquid ? (custom ? 0 : original) : original + 1; }
 
     private short[] levelsFor(int i) {
@@ -153,7 +168,7 @@ public final class EqSheet extends View {
         if (sel >= top + VISIBLE) top = sel - VISIBLE + 1;
         if (speed >= 3 || Prefs.reduced()) lensS.snap((sel - top) * ROW);
         else lensS.to((sel - top) * ROW);
-        // La curva viaja de la que se ve a la nueva; el sonido cambia ya.
+        // La curva viaja de la que se ve a la nueva; el sonido cambia ya. · The curve travels from the one shown to the new one; the sound changes already.
         fromLv = currentLevels();
         toLv = levelsFor(sel);
         if (liquid) {
@@ -183,13 +198,13 @@ public final class EqSheet extends View {
         return out;
     }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ----------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         float k = openA.get();
         if (k <= 0f) return;
         boolean anim = openA.running() || lensS.running() || curveA.running();
         boolean reduced = Prefs.reduced();
-        c.drawColor(((int) (k * 0.6f * 255)) << 24);    // atenúa: es una tarea modal
+        c.drawColor(((int) (k * 0.6f * 255)) << 24);    // atenúa: es una tarea modal · dims: it is a modal task
         int layer = k < 1f ? c.saveLayerAlpha(0, 0, 480, 360, (int) (k * 255), Canvas.ALL_SAVE_FLAG) : c.save();
         if (!reduced) {
             float s = 0.9f + 0.1f * k;
@@ -219,6 +234,10 @@ public final class EqSheet extends View {
     /**
      * Perfil: qué hace en una línea, lo que suma además del ecualizador y la curva
      * de respuesta real (20 Hz – 20 kHz, ±12 dB) con marcas en 100 Hz, 1 kHz y 10 kHz.
+     *
+     * Profile: what it does in one line, what it adds besides the equalizer and
+     * the real response curve (20 Hz – 20 kHz, ±12 dB) with marks at 100 Hz,
+     * 1 kHz and 10 kHz.
      */
     private void drawProfile(Canvas c) {
         int p = perfil(sel);
@@ -236,7 +255,7 @@ public final class EqSheet extends View {
         f.setShader(null);
         f.setStyle(Paint.Style.FILL);
         f.setColor(0x26FFFFFF);
-        c.drawRect(left, mid - 0.5f, right, mid + 0.5f, f);             // 0 dB
+        c.drawRect(left, mid - 0.5f, right, mid + 0.5f, f);             // 0 dB · 0 dB
         Look.text(Look.medium, 10, Look.CREAM_2);
         Look.text.setTextAlign(Paint.Align.CENTER);
         double span = Math.log10(FR[PTS - 1] / FR[0]);
@@ -265,7 +284,7 @@ public final class EqSheet extends View {
         f.setStrokeWidth(0);
     }
 
-    /** Barras por banda alrededor de 0 dB; «Apagado» se ve plano y tenue. */
+    /** Barras por banda alrededor de 0 dB; «Apagado» se ve plano y tenue. · Bars per band around 0 dB; «Apagado» looks flat and dim. */
     private void drawCurve(Canvas c) {
         int[] fq = Sound.freqs();
         short[] lv = currentLevels();
@@ -277,9 +296,9 @@ public final class EqSheet extends View {
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x26FFFFFF);
-        c.drawRect(left, mid - 0.5f, right, mid + 0.5f, p);   // 0 dB
+        c.drawRect(left, mid - 0.5f, right, mid + 0.5f, p);   // 0 dB · 0 dB
         boolean off = sel == 0;
-        float range = Sound.peak();     // el preajuste más fuerte llena el alto
+        float range = Sound.peak();     // el preajuste más fuerte llena el alto · the strongest preset fills the top
         for (int b = 0; b < n; b++) {
             float cx = left + step * (b + 0.5f);
             float h = Math.max(3f, Math.abs(lv[b]) / range * half);
@@ -302,11 +321,11 @@ public final class EqSheet extends View {
     }
 
     private void drawList(Canvas c) {
-        float lx = X + 12, lw = W - 34;  // deja sitio a la barra de desplazamiento
+        float lx = X + 12, lw = W - 34;  // deja sitio a la barra de desplazamiento · leaves room for the scrollbar
         float ly = LIST_Y + lensS.get(), v = lensS.velocity();
         float lensY = ly - (Look.ROW_H - ROW) / 2f;
         if (bake != null && Prefs.wallpaper().equals(bakeKey)) {
-            // Gota: se estira con la velocidad y se estrecha para conservar el volumen.
+            // Gota: se estira con la velocidad y se estrecha para conservar el volumen. · Drop: stretches with velocity and narrows to keep its volume.
             float stretch = Math.min(10f, Math.abs(v) * 0.012f);
             Look.drawLiquidLens(c, bake, X - GlassBake.SHEET_PAD, Y - GlassBake.SHEET_PAD,
                     lx + stretch * 0.45f, lensY - stretch / 2f + Math.signum(v) * stretch * 0.35f,
@@ -322,7 +341,7 @@ public final class EqSheet extends View {
             boolean cur = i == sel;
             Look.text(cur ? Look.semibold : Look.medium, 16, cur ? Look.CREAM : Look.CREAM_2);
             Look.drawText(c, label(i), lx + 16, y + 23, lw - 60);
-            if (i == savedRow()) {         // el que estaba guardado: un punto
+            if (i == savedRow()) {         // el que estaba guardado: un punto · the saved one: a dot
                 Paint p = Look.fill;
                 p.setShader(null);
                 p.setStyle(Paint.Style.FILL);
@@ -331,7 +350,7 @@ public final class EqSheet extends View {
             }
         }
         c.restore();
-        // Hay más arriba o abajo: una barra fina a la derecha.
+        // Hay más arriba o abajo: una barra fina a la derecha. · There is more above or below: a thin bar on the right.
         if (count() > VISIBLE) {
             Paint p = Look.fill;
             p.setColor(0x33FFFFFF);

@@ -15,9 +15,15 @@ import java.util.List;
  * nada: abre Liquid Y1 o el launcher que esté activo (el de serie, o Rockbox
  * si Better-Y cambió a él). Así se cambia de uno a otro sin volver a tocar el
  * selector de inicio. Mientras manda el otro, Atajo escucha ↩ mantenido.
+ *
+ * The Y1 home screen (the one pinned with «Always»). It draws nothing: it
+ * opens Liquid Y1 or whichever launcher is active (the stock one, or Rockbox
+ * if Better-Y switched to it). That way you can switch between them without
+ * touching the home selector again. While the other one is in charge, Atajo
+ * listens for a held ↩.
  */
 public final class Inicio extends Activity {
-    public static final String KEY = "inicio";       // "liquid" o el componente del otro launcher
+    public static final String KEY = "inicio";       // "liquid" o el componente del otro launcher · "liquid" or the other launcher's component
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -28,6 +34,9 @@ public final class Inicio extends Activity {
         } else {
             // Sin categoría HOME: si no, Android 4.2 toma a LiquidActivity por la pantalla
             // de inicio y la reanuda directamente, sin pasar por este repartidor.
+            //
+            // Without the HOME category, Android 4.2 takes LiquidActivity for the home
+            // screen and resumes it directly, skipping this dispatcher.
             startActivity(new Intent(this, LiquidActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
         }
@@ -35,7 +44,7 @@ public final class Inicio extends Activity {
         overridePendingTransition(0, 0);
     }
 
-    /** Abre el launcher pedido; si está desactivado (Better-Y cambió a Rockbox), el que haya. */
+    /** Abre el launcher pedido; si está desactivado (Better-Y cambió a Rockbox), el que haya. · Opens the requested launcher; if it is disabled (Better-Y switched to Rockbox), whichever is available. */
     private boolean openOther(ComponentName wanted) {
         PackageManager pm = getPackageManager();
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);

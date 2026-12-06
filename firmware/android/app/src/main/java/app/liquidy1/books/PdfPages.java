@@ -10,18 +10,21 @@ import android.graphics.Path;
 /**
  * Páginas de PDF dibujadas tal cual (trazados, rellenos e imágenes) en un
  * Bitmap, para las que no traen texto: escaneos, infografías, texto en curvas.
+ *
+ * PDF pages drawn as-is (paths, fills and images) into a Bitmap, for those with
+ * no text: scans, infographics, text as curves.
  */
 public final class PdfPages {
     private PdfPages() {}
 
-    /** true si es un PDF y la página no tiene texto que refluir pero sí algo que dibujar. */
+    /** true si es un PDF y la página no tiene texto que refluir pero sí algo que dibujar. · true if it is a PDF and the page has no text to reflow but something to draw. */
     public static boolean drawable(Book b, int i, CharSequence text) {
         if (!(b instanceof Pdf)) return false;
         if (text != null && text.toString().trim().length() >= 40) return false;
         return true;
     }
 
-    /** Proporción de la página (ancho / alto). */
+    /** Proporción de la página (ancho / alto). · Page aspect ratio (width / height). */
     public static float aspect(Book b, int i) {
         try {
             double[] s = ((Pdf) b).pageSize(i);
@@ -31,7 +34,7 @@ public final class PdfPages {
         }
     }
 
-    /** La página i a w píxeles de ancho (el alto sale de su proporción). */
+    /** La página i a w píxeles de ancho (el alto sale de su proporción). · Page i at w pixels wide (height follows its aspect ratio). */
     public static Bitmap render(Book b, int i, int w) throws Exception {
         final Pdf pdf = (Pdf) b;
         double[] ps = pdf.pageSize(i);
@@ -40,7 +43,7 @@ public final class PdfPages {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
         final Canvas c = new Canvas(bmp);
         c.drawColor(Color.WHITE);
-        // De la página de PDF (y hacia arriba) a píxeles (y hacia abajo).
+        // De la página de PDF (y hacia arriba) a píxeles (y hacia abajo). · From the PDF page (y up) to pixels (y down).
         final Matrix base = new Matrix();
         base.setValues(new float[]{sc, 0, (float) (-ps[0] * sc), 0, -sc, (float) ((ps[1] + ps[3]) * sc), 0, 0, 1});
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -20,6 +20,10 @@ import app.liquidy1.screens.ListScreen.Item;
  * Ajustes → Sonido: los ajustes de sonido de Rockbox con el motor Liquid, y el
  * selector de motor. Lo frecuente arriba (ecualizador, graves y agudos,
  * balance) y lo técnico (salida, dither) al final.
+ *
+ * Ajustes → Sonido: Rockbox sound settings with the Liquid engine, and the engine
+ * selector. Common items on top (equalizer, bass and treble, balance) and
+ * technical ones (output, dither) at the end.
  */
 public final class Sonido {
     private Sonido() {}
@@ -40,7 +44,7 @@ public final class Sonido {
                                 + "Android usa el reproductor del sistema y su ecualizador de preajustes. Queda por si un archivo no suena bien con Liquid."))))));
         it.add(new Item("Perfil").icon("wave").chev()
                 .value(() -> Ajustes.liquid() ? Perfiles.nombreActual() : Sound.presetName())
-                .onSelect(() -> app.eqSheet.openFrom(110, 108)));   // la misma hoja del Centro de control
+                .onSelect(() -> app.eqSheet.openFrom(110, 108)));   // la misma hoja del Centro de control · the same sheet as Control Center
         it.add(new Item("Ecualizador").icon("sliders").chev()
                 .value(() -> Ajustes.liquid() ? (Ajustes.EQ.get() == 1 ? "Activado" : "No") : Sound.presetName())
                 .onSelect(() -> {
@@ -135,7 +139,7 @@ public final class Sonido {
 
     interface Items { List<Item> get(); }
 
-    /** Submenú; se construye al entrar, así los valores están al día. */
+    /** Submenú; se construye al entrar, así los valores están al día. · Submenu; built on entry, so the values are up to date. */
     private static Item sub(final LiquidActivity app, final String label, String icon, final Items items, ListScreen.Text value) {
         return new Item(label).icon(icon).chev().value(value).onSelect(() -> {
             if (!liquidOnly(app)) return;
@@ -146,6 +150,9 @@ public final class Sonido {
     /**
      * Un ajuste: Sí/No y listas de tres se cambian con el centro, como el resto de
      * Ajustes; lo demás abre la pantalla de ajuste con la rueda.
+     *
+     * A setting: Yes/No and three-item lists are changed with the center, like the
+     * rest of Settings; the others open the wheel adjustment screen.
      */
     private static Item num(final LiquidActivity app, final Param p, String icon) {
         return new Item(p.label).icon(icon).value(p::value).onSelect(() -> {

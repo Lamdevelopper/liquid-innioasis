@@ -27,11 +27,11 @@ import app.liquidy1.nav.Screen.MenuItem;
 import app.liquidy1.ui.Tiles;
 import app.liquidy1.screens.ListScreen.Item;
 
-/** Las listas de Liquid Y1: Música, Podcasts y libros, Ajustes. */
+/** Las listas de Liquid Y1: Música, Podcasts y libros, Ajustes. · Liquid Y1's lists: Música, Podcasts y libros, Ajustes. */
 public final class Screens {
     private Screens() {}
 
-    // --- Música -----------------------------------------------------------------
+    // --- Música · Music -----------------------------------------------------------------
     public static ListScreen music(final LiquidActivity app) {
         List<Item> it = new ArrayList<>();
         it.add(new Item("Buscar").icon("search").chev().onSelect(() -> app.nav.push(new SearchScreen(app))));
@@ -49,7 +49,7 @@ public final class Screens {
         return new ListScreen(app, "Música", it);
     }
 
-    /** Por qué una lista de música está vacía, dicho en claro. */
+    /** Por qué una lista de música está vacía, dicho en claro. · Why a music list is empty, said plainly. */
     static String emptyMusic(String plain) {
         Library lib = Library.get();
         if (!lib.loaded || lib.loading) return "Leyendo tu música…";
@@ -58,13 +58,13 @@ public final class Screens {
         return plain;
     }
 
-    // --- Extras -------------------------------------------------------------------
-    /** Extras: carrusel vertical de tarjetas (ExtrasScreen), con las mismas acciones que antes. */
+    // --- Extras · Extras ------------------------------------------------------------------
+    /** Extras: carrusel vertical de tarjetas (ExtrasScreen), con las mismas acciones que antes. · Extras: vertical card carousel (ExtrasScreen), with the same actions as before. */
     public static Screen extras(final LiquidActivity app) {
         return new ExtrasScreen(app);
     }
 
-    /** «Tu música»: lo que hay y lo que más suena (escuchas contadas por Liquid). */
+    /** «Tu música»: lo que hay y lo que más suena (escuchas contadas por Liquid). · «Tu música»: what there is and what plays most (plays counted by Liquid). */
     static ListScreen stats(final LiquidActivity app) {
         final Library lib = Library.get();
         long ms = 0;
@@ -100,11 +100,11 @@ public final class Screens {
         }
         ListScreen s = albums(app, "Recientes", list);
         s.empty = "Aún no has escuchado nada";
-        for (Item i : s.items) i.letter = null;       // no es alfabética
+        for (Item i : s.items) i.letter = null;       // no es alfabética · not alphabetical
         return s;
     }
 
-    /** Música → Géneros: cada género con la portada de su primer álbum y cuántas canciones tiene. */
+    /** Música → Géneros: cada género con la portada de su primer álbum y cuántas canciones tiene. · Música → Géneros: each genre with its first album's cover and how many tracks it has. */
     static ListScreen genres(final LiquidActivity app) {
         List<Item> it = new ArrayList<>();
         for (final Library.Genre g : Library.get().genres) {
@@ -120,7 +120,7 @@ public final class Screens {
         return s;
     }
 
-    /** Un género: aleatorio arriba y luego sus álbumes. */
+    /** Un género: aleatorio arriba y luego sus álbumes. · A genre: shuffle on top, then its albums. */
     static ListScreen genre(final LiquidActivity app, final Library.Genre g) {
         ListScreen s = albums(app, g.name, g.albums);
         s.items.add(0, new Item("Aleatorio").icon("shuffle").value(() -> g.tracks.size() + " canciones")
@@ -142,8 +142,8 @@ public final class Screens {
 
     public static ListScreen artist(LiquidActivity app, Artist ar) {
         ListScreen s = albums(app, ar.name, ar.albums);
-        for (Item i : s.items) i.letter = null;       // por año
-        // «Aleatorio» con todas sus pistas, sin importar el álbum.
+        for (Item i : s.items) i.letter = null;       // por año · by year
+        // «Aleatorio» con todas sus pistas, sin importar el álbum. · «Aleatorio» with all its tracks, regardless of album.
         List<Track> all = new ArrayList<>();
         for (Album a : ar.albums) all.addAll(a.tracks);
         withShuffle(app, s, all);
@@ -204,6 +204,12 @@ public final class Screens {
      * centro salta a otra y vuelve a Now Playing. Número de orden a la izquierda.
      * Centro mantenido: quitar de la cola, mover a continuación, Me gusta, ir
      * al álbum. Tras quitar o mover, la lista se rehace en su sitio (sin salir).
+     *
+     * Queue (current playlist), opened from Now Playing's ⋯ menu. Starts at the
+     * playing track (marked with the wave); center jumps to another and returns
+     * to Now Playing. Order number on the left. Held center: remove from queue,
+     * move next, Me gusta, go to album. After removing or moving, the list is
+     * rebuilt in place (without leaving).
      */
     public static ListScreen queue(final LiquidActivity app) {
         final ListScreen s = new ListScreen(app, "Cola", new ArrayList<Item>());
@@ -217,7 +223,7 @@ public final class Screens {
         return s;
     }
 
-    /** (Re)llena la lista con la cola actual del reproductor. */
+    /** (Re)llena la lista con la cola actual del reproductor. · (Re)fills the list with the player's current queue. */
     private static void fillQueue(final LiquidActivity app, final ListScreen s) {
         final List<Track> q = app.player.queue;
         int cur = app.player.index;
@@ -285,7 +291,7 @@ public final class Screens {
                 });
     }
 
-    // --- Listas: Me gusta y los .m3u de las carpetas Playlists y Music -----------
+    // --- Listas: Me gusta y los .m3u de las carpetas Playlists y Music · Lists: Me gusta and the .m3u in Playlists and Music ---
     static ListScreen lists(final LiquidActivity app) {
         List<Item> it = new ArrayList<>();
         it.add(new Item("Me gusta").icon("heart").chev().onSelect(() -> app.nav.push(liked(app))));
@@ -310,6 +316,9 @@ public final class Screens {
     /**
      * Primera fila de una lista: «Aleatorio», que la reproduce mezclada. Es la
      * fila donde se abre la lista, así que basta con pulsar el centro.
+     *
+     * First row of a list: «Aleatorio», which plays it shuffled. It is the row
+     * where the list opens, so pressing center is enough.
      */
     private static void withShuffle(final LiquidActivity app, ListScreen s, final List<Track> tracks) {
         if (tracks.isEmpty()) return;
@@ -325,13 +334,13 @@ public final class Screens {
         app.playAndOpen(q, 0);
     }
 
-    // --- Carpetas, como en Rockbox ---------------------------------------------------
-    /** dir == null: los almacenamientos montados. Carpetas primero, luego audio. */
+    // --- Carpetas, como en Rockbox · Folders, as in Rockbox -------------------------------
+    /** dir == null: los almacenamientos montados. Carpetas primero, luego audio. · dir == null: the mounted storages. Folders first, then audio. */
     static ListScreen folders(final LiquidActivity app, java.io.File dir) {
         List<Item> it = new ArrayList<>();
         if (dir == null) {
             List<java.io.File> roots = Library.roots();
-            // Recién encendido, la tarjeta aún sin montar: se ve igual, desde la biblioteca.
+            // Recién encendido, la tarjeta aún sin montar: se ve igual, desde la biblioteca. · Just booted, card not mounted yet: shown the same, from the library.
             for (java.io.File r : Library.get().cachedRoots()) {
                 boolean have = false;
                 for (java.io.File m : roots) have |= m.getAbsolutePath().equalsIgnoreCase(r.getAbsolutePath());
@@ -357,7 +366,7 @@ public final class Screens {
             if (f.isDirectory()) dirs.add(f);
             else if (Library.isAudio(f.getName())) audio.add(f);
         }
-        else Library.get().cachedChildren(dir, dirs, audio);   // tarjeta aún sin montar
+        else Library.get().cachedChildren(dir, dirs, audio);   // tarjeta aún sin montar · card not mounted yet
         final java.text.Collator col = java.text.Collator.getInstance(new java.util.Locale("es"));
         col.setStrength(java.text.Collator.PRIMARY);
         java.util.Comparator<java.io.File> byName = (a, b) -> col.compare(a.getName(), b.getName());
@@ -374,7 +383,7 @@ public final class Screens {
         for (java.io.File f : audio) queue.add(Library.get().trackFor(f));
         for (int i = 0; i < queue.size(); i++) {
             Item item = trackItem(app, queue.get(i), queue, i, true);
-            item.label = new Item(audio.get(i).getName()).label;   // en Carpetas se ve el archivo
+            item.label = new Item(audio.get(i).getName()).label;   // en Carpetas se ve el archivo · in Folders the file is shown
             item.letter = Library.letterOf(audio.get(i).getName());
             item.icon = "note";
             it.add(item);
@@ -388,6 +397,10 @@ public final class Screens {
      * Reproduce el audio de una carpeta y sus subcarpetas, en orden de nombre (como
      * Rockbox). La tarjeta se recorre en otro hilo: una carpeta enorme no congela la
      * rueda. Si la tarjeta aún no está montada, sale de la biblioteca.
+     *
+     * Plays a folder's audio and its subfolders, in name order (like Rockbox). The
+     * card is walked on another thread: a huge folder does not freeze the wheel.
+     * If the card is not mounted yet, it comes from the library.
      */
     private static void playFolder(final LiquidActivity app, final java.io.File dir, final boolean shuffle) {
         new Thread(() -> {
@@ -402,7 +415,7 @@ public final class Screens {
         }, "carpeta").start();
     }
 
-    /** cached: desde la biblioteca (solo en el hilo de UI); si no, desde la tarjeta. */
+    /** cached: desde la biblioteca (solo en el hilo de UI); si no, desde la tarjeta. · cached: from the library (UI thread only); otherwise from the card. */
     private static void addFolderFiles(java.io.File dir, List<java.io.File> out, int depth, boolean cached) {
         if (depth > 8) return;
         List<java.io.File> dirs = new ArrayList<>(), audio = new ArrayList<>();
@@ -425,7 +438,7 @@ public final class Screens {
         for (java.io.File d : dirs) addFolderFiles(d, out, depth + 1, cached);
     }
 
-    // --- Podcasts y libros: lo que hay en las carpetas Podcasts y Audiobooks ----------
+    // --- Podcasts y libros: lo que hay en las carpetas Podcasts y Audiobooks · Podcasts and books: what is in Podcasts and Audiobooks ---
     public static ListScreen podcasts(final LiquidActivity app) {
         List<Item> it = new ArrayList<>();
         it.add(new Item("Leer libros").icon("book").chev().value(() -> "EPUB y PDF")
@@ -439,8 +452,8 @@ public final class Screens {
         return s;
     }
 
-    // --- Ajustes ----------------------------------------------------------------
-    /** Ajuste que recorre una lista de valores; el valor se ve en la vista previa. */
+    // --- Ajustes · Settings ---------------------------------------------------------------
+    /** Ajuste que recorre una lista de valores; el valor se ve en la vista previa. · Setting that cycles a list of values; the value is shown in the preview. */
     private static Item opt(final LiquidActivity app, String label, String icon, final String key, final String[] values, final String def, final Runnable after) {
         return new Item(label).icon(icon).value(() -> Prefs.str(key, def)).onSelect(() -> {
             Prefs.cycle(key, values, def);
@@ -532,18 +545,18 @@ public final class Screens {
                                 "Tus Me gusta, la cola, las escuchas y los ajustes se conservan."},
                         app::rebuildLibrary))))));
         it.add(sub(app, "Sistema", "gear", Arrays.asList(
-                // Reversible al momento (↩ 5 s): sin confirmación.
+                // Reversible al momento (↩ 5 s): sin confirmación. · Reversible instantly (↩ 5 s): no confirmation.
                 new Item("Ir a serie").icon("power").value(() -> "↩ 5 s").onSelect(app::returnToStock),
                 new Item("Ver el recorrido").icon("help").chev().onSelect(() -> app.nav.push(new BienvenidaScreen(app))),
                 new Item("Otro launcher").icon("grid").chev().onSelect(() -> app.nav.push(launchers(app))),
                 new Item("Firmware").icon("sync").chev().onSelect(() -> app.nav.push(new ConfirmScreen(app,
                         "Volver al firmware de fábrica",
                         new String[]{"Solo si quieres quitarlo todo: para usar el launcher original o Rockbox basta con «Ir a serie» o ↩ 5 s.",
-                                "Se guarda un respaldo de ajustes, cola y Me gusta en /Liquid/respaldo. Tu música y tus temas no se tocan."},
+                                "Se guarda un respaldo de ajustes, cola y Me gusta en /Liquid/Backup. Tu música y tus temas no se tocan."},
                         () -> {
                             java.io.File dir = app.backup();
                             app.nav.setStack(Arrays.<Screen>asList(app.nav.snapshot().get(0), new TextScreen(app, "Listo",
-                                    (dir != null ? "Respaldo guardado en /Liquid/respaldo.\n\n" : "No se pudo escribir el respaldo en la tarjeta.\n\n")
+                                    (dir != null ? "Respaldo guardado en /Liquid/Backup.\n\n" : "No se pudo escribir el respaldo en la tarjeta.\n\n")
                                             + "1. Conecta el Y1 al ordenador.\n"
                                             + "2. Abre Innioasis Updater e instala el firmware de serie (o Better-Y).\n"
                                             + "3. Si solo quieres quitar Liquid Y1: adb uninstall app.liquidy1.\n\n"
@@ -587,7 +600,7 @@ public final class Screens {
         }
     }
 
-    /** Libre y total de la tarjeta de música. */
+    /** Libre y total de la tarjeta de música. · Free and total of the music card. */
     static String storage() {
         List<java.io.File> roots = Library.roots();
         if (roots.isEmpty()) return "Sin tarjeta";
@@ -601,6 +614,10 @@ public final class Screens {
      * Cambiar de launcher sin flashear: los demás launchers instalados
      * (el original de Better-Y, Rockbox…). Se quita Liquid Y1 como
      * predeterminado, así el botón de inicio vuelve a preguntar.
+     *
+     * Change launcher without flashing: the other installed launchers
+     * (Better-Y's original, Rockbox…). Liquid Y1 is removed as default, so the
+     * home button asks again.
      */
     static ListScreen launchers(final LiquidActivity app) {
         List<Item> it = new ArrayList<>();

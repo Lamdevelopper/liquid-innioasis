@@ -12,13 +12,21 @@ import java.util.Locale;
 import app.liquidy1.Prefs;
 
 /**
- * Baldosas de app con el lenguaje de iOS 26 (plan 017), horneadas en
+ * Baldosas de app con el lenguaje de iOS 26, horneadas en
  * fotos/componentes/iconos-ios/exportar_firmware.py y copiadas a
  * assets/baldosas/&lt;apariencia&gt;/&lt;nombre&gt;_&lt;tamaño&gt;.png.
  *
  * Cada PNG mide tamaño + 2 · margen (la sombra exterior va horneada) y se
  * dibuja 1:1, nunca escalado. Si falta, se cae al panel de vidrio con el
  * icono de trazo de siempre.
+ *
+ * App tiles in the iOS 26 language, baked in
+ * fotos/componentes/iconos-ios/exportar_firmware.py and copied to
+ * assets/baldosas/&lt;appearance&gt;/&lt;name&gt;_&lt;size&gt;.png.
+ *
+ * Each PNG measures size + 2 · margin (the outer shadow is baked) and is drawn
+ * 1:1, never scaled. If missing, it falls back to the glass panel with the
+ * usual line icon.
  */
 public final class Tiles {
     public static final String[] APPEARANCES = {"Predeterminada", "Oscura", "Tintada", "Transparente"};
@@ -28,7 +36,7 @@ public final class Tiles {
     private static Context app;
 
     static {
-        // Icono de trazo del firmware → baldosa.
+        // Icono de trazo del firmware → baldosa. · Firmware line icon → tile.
         NAMES.put("wave", "nowPlaying");
         NAMES.put("note", "music");
         NAMES.put("shuffle", "shuffleQuick");
@@ -45,17 +53,17 @@ public final class Tiles {
         NAMES.put("watch", "cronometro");
         NAMES.put("ebook", "ebook");
         NAMES.put("graph", "graficadora");
-        NAMES.put("blocks", "bloques");          // E-book (Apps): libro, no el micrófono de Podcasts
+        NAMES.put("blocks", "bloques");          // E-book (Apps): libro, no el micrófono de Podcasts · E-book (Apps): book, not the Podcasts microphone
     }
 
     private Tiles() {}
 
     public static void init(Context c) { app = c.getApplicationContext(); }
 
-    /** Margen de sombra horneado alrededor de una baldosa de `size`. */
+    /** Margen de sombra horneado alrededor de una baldosa de `size`. · Baked shadow margin around a `size` tile. */
     public static int pad(int size) { return Math.round(size * 0.08f); }
 
-    /** Apariencia elegida en Ajustes → Pantalla → Iconos (en minúsculas). */
+    /** Apariencia elegida en Ajustes → Pantalla → Iconos (en minúsculas). · Appearance chosen in Ajustes → Pantalla → Iconos (lowercase). */
     public static String appearance() {
         return Prefs.str("iconos", "Predeterminada").toLowerCase(Locale.ROOT);
     }
@@ -94,13 +102,16 @@ public final class Tiles {
         return b;
     }
 
-    /** ¿Hay baldosa para este icono de trazo? */
+    /** ¿Hay baldosa para este icono de trazo? · Is there a tile for this line icon? */
     public static boolean has(String icon) { return NAMES.containsKey(icon); }
 
     /**
      * Dibuja la baldosa de `icon` (nombre de icono de trazo o de baldosa) con
      * su esquina en (x, y) y lado `size`. Devuelve false si cayó al dibujo
      * de siempre.
+     *
+     * Draws the tile for `icon` (line icon or tile name) with its corner at
+     * (x, y) and side `size`. Returns false if it fell back to the usual drawing.
      */
     public static boolean draw(Canvas c, String icon, float x, float y, int size) {
         String tile = NAMES.containsKey(icon) ? NAMES.get(icon) : icon;
@@ -116,19 +127,22 @@ public final class Tiles {
             Icons.draw(c, icon, x + (size - ic) / 2, y + (size - ic) / 2, ic, Look.CREAM);
             return false;
         }
-        // Transparente: vidrio claro real detrás y el primer plano encima.
+        // Transparente: vidrio claro real detrás y el primer plano encima. · Transparent: real clear glass behind and the foreground on top.
         if (glass) Look.drawPanel(c, x, y, size, size, Math.round(size * 0.2237f), 0.18f, true);
         int p = pad(size);
         c.drawBitmap(b, x - p, y - p, Look.bmp);
         return true;
     }
 
-    // --- Paleta «Analog Cupertino» para los iconos de menú sin baldosa -------
+    // --- Paleta «Analog Cupertino» para los iconos de menú sin baldosa ---------------
     // Los mismos neutros que las baldosas horneadas (liquid_glass.py):
     // Midnight Slate, Steel, Graphite y Silver; Signal solo para lo musical.
+    //
+    // The same neutrals as the baked tiles (liquid_glass.py): Midnight Slate,
+    // Steel, Graphite and Silver; Signal only for music.
     private static final int SLATE = 0xFF263440, STEEL = 0xFF536B82, GRAPHITE = 0xFF353638,
             SILVER = 0xFFB8BEC2, SIGNAL = 0xFFE76A29;
-    private static final HashMap<String, int[]> PALETTE = new HashMap<>();   // icono → {fondo, tinta}
+    private static final HashMap<String, int[]> PALETTE = new HashMap<>();   // icono → {fondo, tinta} · icon → {background, ink}
 
     static {
         int w = Look.CREAM;
@@ -150,6 +164,10 @@ public final class Tiles {
      * Baldosa de paleta horneada una vez por (icono, tamaño): degradado suave
      * (+18 % de blanco arriba, −8 % abajo, como tile_face), filo especular
      * arriba, contraluz abajo, sombra, y el icono de trazo al 46 %. Se dibuja 1:1.
+     *
+     * Palette tile baked once per (icon, size): soft gradient (+18% white on top,
+     * −8% below, like tile_face), specular edge on top, backlight below, shadow,
+     * and the line icon at 46%. Drawn 1:1.
      */
     private static void drawPalette(Canvas c, String icon, float x, float y, int size) {
         String key = "pal/" + icon + "_" + size;
@@ -189,12 +207,16 @@ public final class Tiles {
      * Baldosa a cualquier tamaño (para tarjetas que crecen): la horneada más
      * cercana por arriba, escalada con filtro. A un tamaño exacto, 1:1.
      * Devuelve false si no hay baldosa (el que llama dibuja la de siempre).
+     *
+     * Tile at any size (for growing cards): the nearest baked size above, scaled
+     * with filtering. At an exact size, 1:1. Returns false if there is no tile
+     * (the caller draws the usual one).
      */
     public static boolean drawScaled(Canvas c, String icon, float x, float y, float size, int alpha) {
         return drawScaled(c, icon, x, y, size, alpha, null);
     }
 
-    /** Como drawScaled, de una carpeta concreta («color»: las baldosas de Apps). */
+    /** Como drawScaled, de una carpeta concreta («color»: las baldosas de Apps). · Like drawScaled, from a specific folder («color»: the Apps tiles). */
     public static boolean drawScaled(Canvas c, String icon, float x, float y, float size, int alpha, String folder) {
         if (!NAMES.containsKey(icon)) return false;
         int pick = size <= 36.5f ? 36 : size <= 52.5f ? 52 : size <= 64.5f ? 64 : size <= 104.5f ? 104 : 112;
@@ -220,11 +242,15 @@ public final class Tiles {
      * Solo el glifo, sin baldosa (Home): las capas de vidrio del icono flotan
      * sobre el fondo. En crema con una sombra corta para leerse sobre la foto;
      * sobre un fondo claro, en tinta oscura (mismas capas, mismo alfa).
+     *
+     * Only the glyph, no tile (Home): the icon's glass layers float over the
+     * background. In cream with a short shadow to read over the photo; on a light
+     * background, in dark ink (same layers, same alpha).
      */
     public static void drawGlyph(Canvas c, String icon, float x, float y, int size, int ink) {
         Bitmap b = NAMES.containsKey(icon) ? load("transparente", NAMES.get(icon), size) : null;
         boolean dark = ink == Look.INK;
-        if (b == null) {                     // sin glifo horneado: el de trazo
+        if (b == null) {                     // sin glifo horneado: el de trazo · no baked glyph: the line one
             float ic = size * 0.56f;
             Icons.draw(c, icon, x + (size - ic) / 2, y + (size - ic) / 2, ic, ink);
             return;
@@ -245,6 +271,6 @@ public final class Tiles {
         }
     }
 
-    /** Al cambiar de apariencia o de fondo. */
+    /** Al cambiar de apariencia o de fondo. · When the appearance or background changes. */
     public static void clear() { cache.clear(); }
 }

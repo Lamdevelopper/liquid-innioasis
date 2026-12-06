@@ -24,6 +24,18 @@ import app.liquidy1.nav.Screen.MenuItem;
  * - menú ⋯: crece de 0,96 a 1 desde la fila que lo abrió en 160 ms; se cierra en 120 ms;
  * - pantalla apagada: fundido a negro en 200 ms; al despertar, instantáneo.
  * Todo parte del valor actual y nada bloquea la rueda.
+ *
+ * Layer above the screens: toast, alphabetic-jump letter, long-press bar,
+ * volume, ⋯ menu, Control Center peek, flashlight and screen off.
+ *
+ * Motion (exit curves, entering a bit faster than leaving):
+ * - toast: 180 ms in, dropping 6 px, 220 ms out;
+ * - letter: grows with a bounce (0.86 → 1) in 100 ms, leaves in 300 ms; on
+ *   change, the new letter enters from the turn's side in 140 ms;
+ * - ⋯ menu: grows from 0.96 to 1 from the row that opened it in 160 ms; closes
+ *   in 120 ms;
+ * - screen off: fade to black in 200 ms; on wake, instant.
+ * Everything starts from the current value and nothing blocks the wheel.
  */
 public final class Overlay extends View {
     private String toast, hold, letter;
@@ -31,18 +43,18 @@ public final class Overlay extends View {
     private final Anim menuA = new Anim(0), sleepA = new Anim(0), peekA = new Anim(0), lightA = new Anim(0);
     private int volume, volumeMax = 15;
     private final Anim volFill = new Anim(0), volEdge = new Anim(0);
-    /** Barra de apagado (centro de 3 a 5 s): powerA = visible, powerFill = relleno. */
+    /** Barra de apagado (centro de 3 a 5 s): powerA = visible, powerFill = relleno. · Power-off bar (center 3 to 5 s): powerA = visible, powerFill = fill. */
     private final Anim powerA = new Anim(0), powerFill = new Anim(0);
-    private boolean volEdgeHigh;           // el tope es el máximo (si no, el 0)
+    private boolean volEdgeHigh;           // el tope es el máximo (si no, el 0) · the end is max (otherwise 0)
 
     public List<MenuItem> menu;
-    private List<MenuItem> menuShown;      // sigue dibujándose mientras el menú se cierra
+    private List<MenuItem> menuShown;      // sigue dibujándose mientras el menú se cierra · keeps drawing while the menu closes
     public int menuSel;
     private float menuY;
-    /** Lente del menú: y relativa a la primera fila (muelle 0,72 / 0,24 s). */
+    /** Lente del menú: y relativa a la primera fila (muelle 0,72 / 0,24 s). · Menu lens: y relative to the first row (spring 0.72 / 0.24 s). */
     private final Spring menuLens = new Spring(0, 0.72f, 0.24f);
     private boolean menuLensSnap = true;
-    /** El volumen se hincha mientras cambia (muelle 0,6 / 0,3 s) y se asienta al soltar. */
+    /** El volumen se hincha mientras cambia (muelle 0,6 / 0,3 s) y se asienta al soltar. · Volume swells while changing (spring 0.6 / 0.3 s) and settles on release. */
     private final Spring volPress = new Spring(0, 0.6f, 0.3f).precision(0.002f);
     private final Runnable volSettle = new Runnable() {
         @Override public void run() { volPress.to(0f); invalidate(); }
@@ -69,7 +81,7 @@ public final class Overlay extends View {
         @Override public void run() { volumeA.to(0, Motion.VOLUME_OUT); invalidate(); }
     };
 
-    // Pista de primer uso del Centro de control (plan 007).
+    // Pista de primer uso del Centro de control. · Control Center first-use hint.
     private final Anim hintA = new Anim(0);
     private final Anim letterSlide = new Anim(0);
     private String letterOld;
@@ -116,6 +128,10 @@ public final class Overlay extends View {
      * Burbuja de la letra. Brota con un leve rebote (0,86 → 1); si ya está a
      * la vista, la letra nueva entra por el lado del giro y la vieja sale por
      * el otro (140 ms), como un tambor bajo el vidrio.
+     *
+     * Letter bubble. Grows with a slight bounce (0.86 → 1); if already visible,
+     * the new letter enters from the turn's side and the old one leaves through
+     * the other (140 ms), like a drum under glass.
      */
     public void letter(String s, int dir) {
         boolean shown = letterA.get() > 0.5f && letter != null;
@@ -125,7 +141,7 @@ public final class Overlay extends View {
             letterSlide.snap(1);
             letterSlide.to(0, Motion.LETTER_SLIDE, Ease.OUT);
         } else if (!shown) {
-            letterSlide.snap(0);           // brota desde lo que se ve, sin parpadeo
+            letterSlide.snap(0);           // brota desde lo que se ve, sin parpadeo · grows from what is visible, without flicker
         }
         letter = s;
         letterA.to(1, Motion.LETTER_IN, Ease.SPRING);
@@ -142,7 +158,7 @@ public final class Overlay extends View {
     public void volume(int v, int max) {
         volume = v;
         volumeMax = Math.max(1, max);
-        // Oculta, la pista aparece ya en su valor; visible, sigue el paso desde lo que se ve.
+        // Oculta, la pista aparece ya en su valor; visible, sigue el paso desde lo que se ve. · Hidden, the track appears already at its value; visible, it follows the step from what is visible.
         if (volumeA.get() <= 0) volFill.snap(v / (float) volumeMax);
         else volFill.to(v / (float) volumeMax, Motion.VOL_FILL, Ease.OUT);
         volumeA.to(1, Motion.VOLUME_IN, Ease.OUT);
@@ -158,7 +174,7 @@ public final class Overlay extends View {
         @Override public void run() { volEdge.to(0, Motion.VOL_EDGE_OUT); invalidate(); }
     };
 
-    /** Paso contra el tope: la pista se estira 3 px hacia fuera y vuelve. */
+    /** Paso contra el tope: la pista se estira 3 px hacia fuera y vuelve. · Step against the end: the track stretches 3 px outward and returns. */
     public void volumeEdge() {
         volEdgeHigh = volume >= volumeMax;
         volEdge.snap(0);
@@ -173,7 +189,7 @@ public final class Overlay extends View {
 
     public void openMenu(List<MenuItem> items, float originY) {
         menu = menuShown = items;
-        menuSel = 0;                       // nunca empezar sobre un separador
+        menuSel = 0;                       // nunca empezar sobre un separador · never start on a separator
         while (menuSel < items.size() - 1 && items.get(menuSel).label == null) menuSel++;
         menuY = originY;
         menuLensSnap = true;
@@ -184,16 +200,16 @@ public final class Overlay extends View {
 
     public void closeMenu() {
         if (menu == null) return;
-        menu = null;                       // la entrada deja de ir al menú al instante
+        menu = null;                       // la entrada deja de ir al menú al instante · input stops going to the menu instantly
         menuA.to(0, Motion.MENU_OUT);
         invalidate();
     }
 
-    /** Mueve la selección del menú. Devuelve false si toca el tope. */
+    /** Mueve la selección del menú. Devuelve false si toca el tope. · Moves the menu selection. Returns false if it hits the end. */
     public boolean moveMenu(int dir) {
         if (menu == null || menu.isEmpty()) return false;
         int n = Math.max(0, Math.min(menu.size() - 1, menuSel + dir));
-        // La rueda salta la línea separadora (label == null).
+        // La rueda salta la línea separadora (label == null). · The wheel skips the separator line (label == null).
         int step = dir > 0 ? 1 : -1;
         while (n >= 0 && n < menu.size() && menu.get(n).label == null) n += step;
         if (n < 0 || n >= menu.size()) n = menuSel;
@@ -206,6 +222,9 @@ public final class Overlay extends View {
     /**
      * Centro mantenido más de 2 s: la barra se llena en `ms` (hasta los 5 s).
      * Al soltar (on = false), el relleno vuelve atrás desde donde estaba.
+     *
+     * Center held more than 2 s: the bar fills in `ms` (up to 5 s). On release
+     * (on = false), the fill goes back from where it was.
      */
     public void power(boolean on, long ms) {
         if (on) {
@@ -221,7 +240,7 @@ public final class Overlay extends View {
 
     public void setSleeping(boolean on) {
         sleeping = on;
-        if (on) sleepA.to(1, Motion.SLEEP_FADE); else sleepA.snap(0);   // despertar no espera
+        if (on) sleepA.to(1, Motion.SLEEP_FADE); else sleepA.snap(0);   // despertar no espera · waking does not wait
         invalidate();
     }
 
@@ -231,7 +250,7 @@ public final class Overlay extends View {
         invalidate();
     }
 
-    /** Asomo del Centro de control: crece con cada muesca hacia arriba (0 = oculto). */
+    /** Asomo del Centro de control: crece con cada muesca hacia arriba (0 = oculto). · Control Center peek: grows with each notch up (0 = hidden). */
     public void peek(int steps, String text) {
         peekSteps = steps;
         if (text != null) peekText = text;
@@ -239,13 +258,18 @@ public final class Overlay extends View {
         invalidate();
     }
 
-    /** Cualquier tecla: todo a su estado final. */
+    /** Cualquier tecla: todo a su estado final. · Any key: everything to its final state. */
 
-    // --- Carga (al conectar el cable) ------------------------------------------------
+    // --- Carga (al conectar el cable) · Charging (on cable connect) -----------------
     // Como en iOS: el fondo se difumina, el anillo se materializa (0,82 → 1 con
     // un muelle suave), el arco verde barre hasta el % en 900 ms y el rayo brota
     // con rebote 120 ms después. Se queda 2,6 s y se va por el mismo camino.
     // Cualquier botón la cierra (LiquidActivity se traga esa pulsación).
+    //
+    // As in iOS: the background blurs, the ring materializes (0.82 → 1 with a soft
+    // spring), the green arc sweeps to the % in 900 ms and the bolt grows with a
+    // bounce 120 ms later. It stays 2.6 s and leaves the same way. Any button
+    // closes it (LiquidActivity swallows that press).
     private final Anim chargeA = new Anim(0), chargeArc = new Anim(0);
     private final Spring chargeRing = new Spring(0, 0.72f, 0.42f).precision(0.002f);
     private final Spring chargeBolt = new Spring(0, 0.5f, 0.36f).precision(0.002f);
@@ -290,7 +314,7 @@ public final class Overlay extends View {
 
     private void drawCharge(Canvas c, float a) {
         int al = (int) (a * 255);
-        // Fondo difuminado y atenuado, como la pantalla de carga de iOS.
+        // Fondo difuminado y atenuado, como la pantalla de carga de iOS. · Blurred and dimmed background, like the iOS charging screen.
         chargeP.setShader(null);
         chargeP.setStyle(Paint.Style.FILL);
         chargeP.setAlpha(al);
@@ -311,7 +335,7 @@ public final class Overlay extends View {
         chargeP.setColor(Look.CHARGE_GREEN);
         chargeP.setAlpha(al);
         c.drawArc(chargeOval, -90, 360f * chargeArc.get(), false, chargeP);
-        // Rayo.
+        // Rayo. · Bolt.
         float b = chargeBolt.get();
         if (b > 0.01f) {
             c.save();
@@ -396,7 +420,7 @@ public final class Overlay extends View {
         anim |= chargeA.running() || (ca > 0 && (chargeArc.running() || chargeRing.running() || chargeBolt.running()));
 
         if (sl > 0) c.drawColor(((int) (sl * 255)) << 24);
-        float pa = powerA.get();               // por encima del fundido a negro
+        float pa = powerA.get();               // por encima del fundido a negro · above the fade to black
         if (pa > 0) drawPower(c, pa);
         anim |= powerA.running() || (pa > 0 && powerFill.running());
         Look.text.setTextAlign(Paint.Align.LEFT);
@@ -405,7 +429,7 @@ public final class Overlay extends View {
 
     private void drawLetter(Canvas c, float la) {
         int save = c.saveLayerAlpha(180, 120, 300, 240, (int) (Math.min(1f, la) * 255), Canvas.ALL_SAVE_FLAG);
-        if (!Prefs.reduced()) {            // la escala sigue el rebote; el fundido no pasa de 1
+        if (!Prefs.reduced()) {            // la escala sigue el rebote; el fundido no pasa de 1 · the scale follows the bounce; the fade does not exceed 1
             float sc = 0.86f + 0.14f * la;
             c.scale(sc, sc, 240, 180);
         }
@@ -438,6 +462,10 @@ public final class Overlay extends View {
      * Cápsula de vidrio claro arriba a la derecha (288…466 × 40…84), junto al
      * indicador de estado: brota desde su esquina (466, 40) al entrar, la pista
      * sigue cada paso y se estira en el tope. «Menos movimiento»: solo fundido.
+     *
+     * Clear glass pill at the top right (288…466 × 40…84), next to the status
+     * indicator: grows from its corner (466, 40) on entry, the track follows each
+     * step and stretches at the end. «Menos movimiento»: fade only.
      */
     private void drawVolume(Canvas c, float a) {
         boolean reduced = Prefs.reduced();
@@ -445,7 +473,7 @@ public final class Overlay extends View {
         int ink = light ? Look.INK : Look.CREAM;
         int save = c.saveLayerAlpha(260, 20, 480, 104, (int) (a * 255), Canvas.ALL_SAVE_FLAG);
         if (!reduced) {
-            // Entra y sale por el mismo camino desde su esquina; mientras cambia, se hincha.
+            // Entra y sale por el mismo camino desde su esquina; mientras cambia, se hincha. · Enters and leaves the same way from its corner; while changing, it swells.
             float s = (0.94f + 0.06f * a) * (1f + 0.05f * volPress.get());
             c.scale(s, s, 466, 40);
         }
@@ -453,6 +481,9 @@ public final class Overlay extends View {
         float x0 = 288 - (volEdgeHigh ? 0 : stretch), x1 = 466 + (volEdgeHigh ? stretch : 0);
         // Vidrio transparente (sin tinte de color): lo de detrás se ve tal cual, con
         // un velo oscuro muy leve para leer, y canto, espesor y brillo de la lente.
+        //
+        // Clear glass (no color tint): what is behind shows as-is, with a very light
+        // dark veil to read, plus edge, thickness and lens shine.
         Paint dim = Look.fill;
         dim.setShader(null);
         dim.setStyle(Paint.Style.FILL);
@@ -460,22 +491,22 @@ public final class Overlay extends View {
         r.set(x0, 40, x1, 84);
         c.drawRoundRect(r, 22, 22, dim);
         Look.drawLiquidLens(c, null, 0, 0, x0, 40, x1 - x0, 44, 22, light, 0f, volPress.get(), light ? 0x33 : 0x14);
-        // Pista hundida dentro de la cápsula y relleno blanco que la llena como un líquido.
+        // Pista hundida dentro de la cápsula y relleno blanco que la llena como un líquido. · Sunken track inside the pill and white fill that fills it like a liquid.
         float tl = x0 + 6, tr = x1 - 6, tt = 46, tb = 78, tw = tr - tl;
         Paint p = Look.fill;
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(light ? 0x38000000 : 0x24FFFFFF);       // claro: pista oscura, el blanco destaca
+        p.setColor(light ? 0x38000000 : 0x24FFFFFF);       // claro: pista oscura, el blanco destaca · light: dark track, the white stands out
         r.set(tl, tt, tr, tb);
         c.drawRoundRect(r, 16, 16, p);
         float f = Math.max(0f, Math.min(1f, volFill.get()));
         float fr = tl;
         if (f > 0) {
-            fr = tl + Math.max(32f, tw * f);           // empieza como un círculo, como en iOS
+            fr = tl + Math.max(32f, tw * f);           // empieza como un círculo, como en iOS · starts as a circle, as in iOS
             p.setColor(0xF2FFFFFF);
             r.set(tl, tt, fr, tb);
             c.drawRoundRect(r, 16, 16, p);
-            // Menisco: brillo en el borde de avance del líquido.
+            // Menisco: brillo en el borde de avance del líquido. · Meniscus: shine at the liquid's leading edge.
             p.setColor(0x66FFFFFF);
             r.set(fr - 3, tt + 4, fr - 1, tb - 4);
             c.drawRoundRect(r, 1, 1, p);
@@ -483,7 +514,7 @@ public final class Overlay extends View {
         String icon = volume <= 0 ? "speaker-off" : volume * 2 <= volumeMax ? "speaker-1" : "speaker-2";
         Icons.draw(c, icon, tl + 8, 52, 20, fr > tl + 30 ? Look.INK : ink);
         Look.text(Look.semibold, 13, fr > tr - 24 ? Look.INK : ink).setTextAlign(Paint.Align.RIGHT);
-        c.drawText(String.valueOf(volume), tr - 12, 67, Look.text);   // solo el nivel, sin «/13»
+        c.drawText(String.valueOf(volume), tr - 12, 67, Look.text);   // solo el nivel, sin «/13» · only the level, without «/13»
         Look.text.setTextAlign(Paint.Align.LEFT);
         c.restoreToCount(save);
         if (volPress.running()) postInvalidateOnAnimation();
@@ -492,6 +523,9 @@ public final class Overlay extends View {
     /**
      * «Mantén para apagar»: cápsula de vidrio claro (como la del volumen),
      * centrada, con el relleno crema avanzando y su filo especular.
+     *
+     * «Mantén para apagar»: clear glass pill (like the volume one), centered,
+     * with the cream fill advancing and its specular edge.
      */
     private void drawPower(Canvas c, float a) {
         int save = c.saveLayerAlpha(100, 120, 380, 240, (int) (Math.min(1f, a) * 255), Canvas.ALL_SAVE_FLAG);
@@ -510,16 +544,16 @@ public final class Overlay extends View {
             p.setColor(Look.CREAM);
             r.set(150, 186, Math.max(158, right), 194);
             c.drawRoundRect(r, 4, 4, p);
-            p.setColor(0xCCFFFFFF);                  // filo especular en la mitad de arriba
+            p.setColor(0xCCFFFFFF);                  // filo especular en la mitad de arriba · specular edge on the upper half
             r.set(152, 186.5f, Math.max(156, right - 2), 188);
             c.drawRoundRect(r, 1, 1, p);
         }
         c.restoreToCount(save);
     }
 
-    /** Píldora de texto centrada; y = línea base. */
+    /** Píldora de texto centrada; y = línea base. · Centered text pill; y = baseline. */
     private void drawPill(Canvas c, String s, float y, float size, float alpha) {
-        s = L.t(s);                        // el ancho se mide con el texto ya traducido
+        s = L.t(s);                        // el ancho se mide con el texto ya traducido · the width is measured with the text already translated
         Look.text(Look.medium, size, Look.CREAM);
         float w = Math.min(440, Look.text.measureText(s) + 32);
         int save = c.saveLayerAlpha(240 - w / 2 - 12, y - 34, 240 + w / 2 + 12, y + 22, (int) (alpha * 255), Canvas.ALL_SAVE_FLAG);
@@ -529,7 +563,7 @@ public final class Overlay extends View {
         c.restoreToCount(save);
     }
 
-    /** Asomo arriba: «Sigue girando…». Crece 14 px por muesca. */
+    /** Asomo arriba: «Sigue girando…». Crece 14 px por muesca. · Peek at the top: «Sigue girando…». Grows 14 px per notch. */
     private void drawPeek(Canvas c, float steps) {
         float h = 8 + steps * 14;
         int save = c.saveLayerAlpha(0, 0, 480, h + 12, (int) (Math.min(1f, steps) * 255), Canvas.ALL_SAVE_FLAG);
@@ -550,16 +584,16 @@ public final class Overlay extends View {
         float y = Math.max(8, Math.min(360 - h - 8, menuY - h / 2f));
         float x = 240 - w / 2f;
         c.drawColor(((int) (t * 0x59)) << 24);
-        // Crece desde la altura de la fila que lo abrió, no desde el centro.
+        // Crece desde la altura de la fila que lo abrió, no desde el centro. · Grows from the height of the row that opened it, not from the center.
         float s = Prefs.reduced() ? 1f : 0.96f + 0.04f * t;
         int save = c.saveLayerAlpha(x - 18, y - 18, x + w + 18, y + h + 18, (int) (t * 255), Canvas.ALL_SAVE_FLAG);
         c.scale(s, s, 240, Math.max(y, Math.min(y + h, menuY)));
-        // Vidrio horneado (refracción real en el canto); mientras se hornea, el panel de siempre.
+        // Vidrio horneado (refracción real en el canto); mientras se hornea, el panel de siempre. · Baked glass (real refraction at the edge); while baking, the usual panel.
         Bitmap sheet = GlassBake.sheetAsync(x, 180 - h / 2f, w, h, 24, 0x9414181F, 0.35f, this);
         float bx = x - GlassBake.SHEET_PAD, by = y - GlassBake.SHEET_PAD;
         if (sheet != null) c.drawBitmap(sheet, bx, by, null);
         else Look.drawPanel(c, x, y, w, h, 24, 0.86f, false);
-        // Lente: la gota de las listas, sobre un muelle, refractando la hoja.
+        // Lente: la gota de las listas, sobre un muelle, refractando la hoja. · Lens: the lists' drop, on a spring, refracting the sheet.
         float target = 0, ry = y + 6;
         for (int i = 0; i < n; i++) {
             if (i == menuSel) { target = ry - y; break; }
@@ -582,7 +616,7 @@ public final class Overlay extends View {
         ry = y + 6;
         for (int i = 0; i < n; i++, ry += 40) {
             MenuItem it = items.get(i);
-            if (it.label == null) {        // separador: línea de 1 px, blanco 15 %, 6 px de margen
+            if (it.label == null) {        // separador: línea de 1 px, blanco 15 %, 6 px de margen · separator: 1 px line, white 15%, 6 px margin
                 sepPaint.setColor(0x26FFFFFF);
                 c.drawRect(x + 16, ry + 6, x + w - 16, ry + 7, sepPaint);
                 ry += 13 - 40;

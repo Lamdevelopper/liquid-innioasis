@@ -32,6 +32,11 @@ import java.util.Map;
  * Las etiquetas se guardan en files/biblioteca.tsv por ruta, tamaño y fecha:
  * solo la primera vez es lenta; después se lee solo lo nuevo o cambiado.
  * No reorganiza ni toca nada en la tarjeta.
+ *
+ * Own library: the Y1 firmware (Better-Y) has no MediaStore, so Liquid walks the
+ * music folders and reads the tags itself. Tags are stored in files/biblioteca.tsv
+ * by path, size and date: only the first time is slow; afterwards only new or
+ * changed files are read. It does not reorganize or touch anything on the card.
  */
 public final class Library {
 
@@ -40,11 +45,11 @@ public final class Library {
         public String title, artist, album, path;
         public int number, durationMs, year;
         public String letter;
-        /** Género tal como viene en la etiqueta, ya normalizado («Rock»); "" si no tiene. */
+        /** Género tal como viene en la etiqueta, ya normalizado («Rock»); "" si no tiene. · Genre as it comes in the tag, already normalized («Rock»); "" if it has none. */
         public String genre = "";
     }
 
-    /** Un género: sus álbumes (los que tienen al menos una canción de ese género) y canciones. */
+    /** Un género: sus álbumes (los que tienen al menos una canción de ese género) y canciones. · A genre: its albums (those with at least one track of that genre) and tracks. */
     public static final class Genre {
         public String name, letter;
         public final List<Album> albums = new ArrayList<>();
@@ -69,30 +74,30 @@ public final class Library {
     private static final Library INSTANCE = new Library();
     public static Library get() { return INSTANCE; }
 
-    /** Música (sin podcasts ni audiolibros). */
+    /** Música (sin podcasts ni audiolibros). · Music (without podcasts or audiobooks). */
     public List<Track> tracks = Collections.emptyList();
     public List<Album> albums = Collections.emptyList();
     public List<Artist> artists = Collections.emptyList();
-    /** Podcasts y audiolibros: carpetas Podcasts, Audiobooks y Audiolibros. */
+    /** Podcasts y audiolibros: carpetas Podcasts, Audiobooks y Audiolibros. · Podcasts and audiobooks: Podcasts, Audiobooks and Audiolibros folders. */
     public List<Album> spoken = Collections.emptyList();
-    /** Géneros de la música, por nombre; «Sin género» al final. */
+    /** Géneros de la música, por nombre; «Sin género» al final. · Music genres, by name; «Sin género» last. */
     public List<Genre> genres = Collections.emptyList();
     public final HashMap<Long, Track> byId = new HashMap<>();
     public final HashMap<Long, Album> albumById = new HashMap<>();
-    /** Ruta real en minúsculas → pista: para Carpetas y listas .m3u. */
+    /** Ruta real en minúsculas → pista: para Carpetas y listas .m3u. · Real lowercase path → track: for Folders and .m3u playlists. */
     public final HashMap<String, Track> byPath = new HashMap<>();
     public volatile boolean loaded = false, loading = false;
-    /** Títulos, artistas y álbumes: datos del usuario, nunca se traducen. */
+    /** Títulos, artistas y álbumes: datos del usuario, nunca se traducen. · Titles, artists and albums: user data, never translated. */
     public static volatile java.util.Set<String> names = java.util.Collections.emptySet();
-    /** Progreso del escaneo: archivos leídos / total. «fresh»: sin caché (primera vez). */
+    /** Progreso del escaneo: archivos leídos / total. «fresh»: sin caché (primera vez). · Scan progress: files read / total. «fresh»: no cache (first time). */
     public volatile int scanDone, scanTotal;
-    /** Archivos sin caché que hay que leer (nuevos o cambiados) y cuántos van. */
+    /** Archivos sin caché que hay que leer (nuevos o cambiados) y cuántos van. · Files not in the cache that must be read (new or changed) and how many are done. */
     public volatile int scanNew, newDone;
     public volatile boolean fresh;
-    /** Portadas que va encontrando el escáner (hasta 8) y hora de la primera canción nueva (plan 008). */
+    /** Portadas que va encontrando el escáner (hasta 8) y hora de la primera canción nueva. · Covers the scanner finds (up to 8) and time of the first new track. */
     public final java.util.concurrent.CopyOnWriteArrayList<String> scanCovers = new java.util.concurrent.CopyOnWriteArrayList<>();
     public volatile long firstNewAt;
-    /** false si no hay almacenamiento (p. ej. la tarjeta está prestada al PC por USB). */
+    /** false si no hay almacenamiento (p. ej. la tarjeta está prestada al PC por USB). · false if there is no storage (e.g. the card is lent to the PC over USB). */
     public volatile boolean storage = true;
 
     private final List<Listener> listeners = new ArrayList<>();
@@ -101,7 +106,7 @@ public final class Library {
 
     public void addListener(Listener l) { listeners.add(l); }
 
-    /** Se publicó la biblioteca de la caché en este arranque del proceso. */
+    /** Se publicó la biblioteca de la caché en este arranque del proceso. · The cache library was published in this process start. */
     private boolean preloaded;
 
     public void load(final Context c) {
@@ -120,6 +125,9 @@ public final class Library {
             @Override public void run() {
                 // La biblioteca guardada sale al instante, aunque la tarjeta aún no esté
                 // montada; después se revisa la tarjeta y solo se leen los cambios.
+                //
+                // The saved library is published instantly, even if the card is not mounted
+                // yet; afterwards the card is checked and only changes are read.
                 if (first) {
                     final Scan p = fromCache(cache);
                     if (p != null) main.post(new Runnable() {
@@ -129,7 +137,7 @@ public final class Library {
                 final Scan s = scan(cache);
                 main.post(new Runnable() {
                     @Override public void run() {
-                        // Al arrancar, sin la tarjeta montada todavía, se queda la de la caché.
+                        // Al arrancar, sin la tarjeta montada todavía, se queda la de la caché. · At startup, with the card not mounted yet, the cached one stays.
                         if (s.held && loaded) {
                             loading = false;
                             if (again) { again = false; load(c); }
@@ -140,7 +148,7 @@ public final class Library {
                 });
             }
         }, "biblioteca");
-        th.setPriority(Thread.MIN_PRIORITY);   // que la rueda no lo note
+        th.setPriority(Thread.MIN_PRIORITY);   // que la rueda no lo note · so the wheel does not notice it
         th.start();
     }
 
@@ -151,7 +159,7 @@ public final class Library {
         byPath.clear();
         for (Track t : s.byId.values()) byPath.put(t.path.toLowerCase(Locale.ROOT), t);
         storage = s.storage;
-        // Nombres de la música: el traductor de la interfaz no los toca.
+        // Nombres de la música: el traductor de la interfaz no los toca. · Music names: the UI translator does not touch them.
         java.util.HashSet<String> n = new java.util.HashSet<>();
         for (Track t : s.byId.values()) { n.add(t.title); n.add(t.artist); n.add(t.album); }
         for (Album a : s.albums) n.add(a.title);
@@ -163,10 +171,10 @@ public final class Library {
         if (done && again) { again = false; load(c); }
     }
 
-    // --- Escaneo ------------------------------------------------------------------
+    // --- Escaneo · Scan ----------------------------------------------------------------
     private static final String[] MUSIC_DIRS = {"Music", "Música", "Musica"};
     private static final String[] SPOKEN_DIRS = {"Podcasts", "Audiobooks", "Audiolibros"};
-    /** Los primeros minutos tras encender: la tarjeta puede no estar montada aún. */
+    /** Los primeros minutos tras encender: la tarjeta puede no estar montada aún. · The first minutes after boot: the card may not be mounted yet. */
     private static final long BOOT_MS = 3 * 60000L;
 
     private static final class Scan {
@@ -177,24 +185,24 @@ public final class Library {
         HashMap<Long, Track> byId = new HashMap<>();
         HashMap<Long, Album> albumById = new HashMap<>();
         boolean storage = true;
-        /** Escaneo del arranque sin la tarjeta que tiene la música guardada: no se publica. */
+        /** Escaneo del arranque sin la tarjeta que tiene la música guardada: no se publica. · Startup scan without the card holding the saved music: not published. */
         boolean held;
     }
 
-    /** Lo que se guarda por archivo en la caché. */
+    /** Lo que se guarda por archivo en la caché. · What is stored per file in the cache. */
     private static final class Tags {
         long size, mtime;
         String title, artist, albumArtist, album;
         int number, year, durationMs;
-        /** Portada de la carpeta: null = no se sabe (caché antigua), "" = no tiene. */
+        /** Portada de la carpeta: null = no se sabe (caché antigua), "" = no tiene. · Folder cover: null = unknown (old cache), "" = none. */
         String art;
-        /** 1 = podcast o audiolibro, 0 = música, -1 = no se sabe (caché antigua). */
+        /** 1 = podcast o audiolibro, 0 = música, -1 = no se sabe (caché antigua). · 1 = podcast or audiobook, 0 = music, -1 = unknown (old cache). */
         int spoken = -1;
-        /** Género: null = no se leyó (caché antigua), "" = el archivo no tiene. */
+        /** Género: null = no se leyó (caché antigua), "" = el archivo no tiene. · Genre: null = not read (old cache), "" = the file has none. */
         String genre;
     }
 
-    /** La biblioteca tal como quedó guardada, sin tocar la tarjeta. */
+    /** La biblioteca tal como quedó guardada, sin tocar la tarjeta. · The library as it was stored, without touching the card. */
     private Scan fromCache(File cacheFile) {
         long t0 = SystemClock.uptimeMillis();
         HashMap<String, Tags> cache = readCache(cacheFile);
@@ -208,7 +216,7 @@ public final class Library {
 
     private Scan scan(File cacheFile) {
         final long t0 = SystemClock.uptimeMillis();
-        // 1. Archivos de audio en las carpetas de música de cada almacenamiento.
+        // 1. Archivos de audio en las carpetas de música de cada almacenamiento. · 1. Audio files in each storage's music folders.
         List<File> files = new ArrayList<>();
         HashSet<File> spokenFiles = new HashSet<>();
         List<File> roots = roots();
@@ -222,6 +230,9 @@ public final class Library {
         boolean boot = SystemClock.elapsedRealtime() < BOOT_MS;
         // Sin tarjeta (arranque antes de montarla, o prestada al PC por USB) no se toca la
         // caché: antes se reescribía vacía y al montar había que releer todas las etiquetas.
+        //
+        // Without a card (boot before mounting, or lent to the PC over USB) the cache is
+        // not touched: it used to be rewritten empty and on mount all tags had to be re-read.
         if (roots.isEmpty()) {
             Scan s = new Scan();
             s.storage = false;
@@ -230,7 +241,7 @@ public final class Library {
             return s;
         }
 
-        // 2. Etiquetas: de la caché si el archivo no cambió; si no, se leen.
+        // 2. Etiquetas: de la caché si el archivo no cambió; si no, se leen. · 2. Tags: from the cache if the file did not change; otherwise they are read.
         HashMap<String, Tags> cache = readCache(cacheFile);
         int need = 0;
         for (File f : files) {
@@ -261,7 +272,7 @@ public final class Library {
                 if (firstNewAt == 0) firstNewAt = android.os.SystemClock.uptimeMillis();
                 newDone = readNow;
             }
-            // Portada y tipo se guardan para poder precargar sin la tarjeta.
+            // Portada y tipo se guardan para poder precargar sin la tarjeta. · Cover and type are stored so the cache can preload without the card.
             String dir = f.getParent();
             if (!coverOfDir.containsKey(dir)) coverOfDir.put(dir, cover(f.getParentFile()));
             String art = coverOfDir.get(dir) == null ? "" : coverOfDir.get(dir);
@@ -270,14 +281,14 @@ public final class Library {
             next.put(path, tg);
             paths.add(path);
             scanDone++;
-            // Guardado parcial cada 15 s: si el proceso muere, no se empieza de cero.
+            // Guardado parcial cada 15 s: si el proceso muere, no se empieza de cero. · Partial save every 15 s: if the process dies, it does not start from zero.
             if (readNow > 0 && SystemClock.uptimeMillis() - lastSave > 15000) {
                 writeCache(cacheFile, next);
                 lastSave = SystemClock.uptimeMillis();
             }
         }
         if (mmr != null) { try { mmr.release(); } catch (Exception ignored) {} }
-        // Se conservan las entradas de almacenamientos que ahora no están montados.
+        // Se conservan las entradas de almacenamientos que ahora no están montados. · Entries for storages not mounted now are kept.
         int kept = 0;
         for (Map.Entry<String, Tags> e : cache.entrySet()) {
             if (!next.containsKey(e.getKey()) && !underAny(e.getKey(), roots)) { next.put(e.getKey(), e.getValue()); kept++; }
@@ -285,14 +296,14 @@ public final class Library {
         if (readNow > 0 || dirty || next.size() != cache.size()) writeCache(cacheFile, next);
 
         Scan s = build(paths, next);
-        // Al arrancar, si falta la tarjeta con la música guardada, se espera a que se monte.
+        // Al arrancar, si falta la tarjeta con la música guardada, se espera a que se monte. · At startup, if the card with the saved music is missing, it waits for it to mount.
         s.held = boot && kept > 0;
         android.util.Log.i("biblioteca", "listo: " + s.byId.size() + " pistas, " + readNow + " leídas, "
                 + kept + " de almacenamientos sin montar, " + (SystemClock.uptimeMillis() - t0) + " ms");
         return s;
     }
 
-    /** Pistas, álbumes y artistas a partir de las rutas y sus etiquetas. */
+    /** Pistas, álbumes y artistas a partir de las rutas y sus etiquetas. · Tracks, albums and artists from paths and their tags. */
     private Scan build(List<String> paths, Map<String, Tags> tags) {
         Scan s = new Scan();
         LinkedHashMap<Long, Album> albums = new LinkedHashMap<>();
@@ -312,7 +323,7 @@ public final class Library {
             t.year = tg.year;
             t.genre = tg.genre == null ? "" : tg.genre;
             t.letter = letterOf(t.title);
-            // Un álbum = mismo nombre en la misma carpeta (así no se mezclan dos «Greatest Hits»).
+            // Un álbum = mismo nombre en la misma carpeta (así no se mezclan dos «Greatest Hits»). · An album = same name in the same folder (so two «Greatest Hits» do not mix).
             t.albumId = hash64((dir + "|" + t.album).toLowerCase(Locale.ROOT));
             s.byId.put(t.id, t);
             Album a = albums.get(t.albumId);
@@ -332,7 +343,7 @@ public final class Library {
             if (!isSpoken) s.music.add(t);
         }
 
-        // 3. Orden: álbumes por número de pista; listas por nombre, en español.
+        // 3. Orden: álbumes por número de pista; listas por nombre, en español. · 3. Order: albums by track number; lists by name, in Spanish.
         final Collator col = Collator.getInstance(new Locale("es"));
         col.setStrength(Collator.PRIMARY);
         Comparator<Track> byNumber = new Comparator<Track>() {
@@ -356,7 +367,7 @@ public final class Library {
         s.albumById.putAll(albums);
         s.artists.addAll(artists.values());
 
-        // Géneros: sin distinguir mayúsculas; un álbum entra en cada género de sus canciones.
+        // Géneros: sin distinguir mayúsculas; un álbum entra en cada género de sus canciones. · Genres: case-insensitive; an album joins each of its tracks' genres.
         LinkedHashMap<String, Genre> genres = new LinkedHashMap<>();
         for (Album a : s.albums) {
             for (Track t : a.tracks) {
@@ -411,10 +422,15 @@ public final class Library {
      * arrancar, Android puede fijar la zona después de que Liquid lea la tarjeta, así que
      * todas las fechas se corren las mismas horas (múltiplo de 15 min, hasta 14 h). FAT,
      * además, guarda la hora con una precisión de 2 s.
+     *
+     * Should the tags be re-read? Yes if it is not in the cache or changed size. The date
+     * only counts if it is not a timezone offset: FAT stores local time and, at boot,
+     * Android may set the zone after Liquid reads the card, so all dates shift by the same
+     * hours (multiple of 15 min, up to 14 h). FAT also stores time with 2 s precision.
      */
     private static boolean stale(Tags tg, File f) {
         if (tg == null || tg.size != f.length()) return true;
-        if (tg.genre == null) return true;          // caché de antes de los géneros: se relee una vez
+        if (tg.genre == null) return true;          // caché de antes de los géneros: se relee una vez · cache from before genres: re-read once
         long d = Math.abs(tg.mtime - f.lastModified());
         if (d <= 2000) return false;
         return d > 14 * 3600000L || d % (15 * 60000L) != 0;
@@ -454,13 +470,13 @@ public final class Library {
             t.durationMs = leadingInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
             t.genre = genre(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE));
         } catch (RuntimeException ignored) {
-            // Archivo dañado o formato raro: queda con el nombre del archivo.
+            // Archivo dañado o formato raro: queda con el nombre del archivo. · Damaged file or odd format: falls back to the file name.
         }
-        if (t.number == 0) t.number = leadingInt(f.getName());   // «03 Canción.flac»
+        if (t.number == 0) t.number = leadingInt(f.getName());   // «03 Canción.flac» · «03 Song.flac»
         return t;
     }
 
-    /** Géneros de ID3v1 (y extensiones de Winamp): «(17)» o «17» en la etiqueta = «Rock». */
+    /** Géneros de ID3v1 (y extensiones de Winamp): «(17)» o «17» en la etiqueta = «Rock». · ID3v1 genres (and Winamp extensions): «(17)» or «17» in the tag = «Rock». */
     private static final String[] ID3 = {"Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop",
             "Jazz", "Metal", "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial",
             "Alternative", "Ska", "Death Metal", "Pranks", "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop", "Vocal",
@@ -482,11 +498,14 @@ public final class Library {
     /**
      * Género normalizado: el primero si hay varios («Rock; Alternative», «Rock/Pop»),
      * códigos de ID3v1 traducidos a su nombre y sin espacios sobrantes.
+     *
+     * Normalized genre: the first one if there are several («Rock; Alternative»,
+     * «Rock/Pop»), ID3v1 codes translated to their name and no extra spaces.
      */
     static String genre(String raw) {
         if (raw == null) return "";
         String g = raw.replace("\u0000", ";").trim();
-        // «(17)», «(17)Rock» o «17»
+        // «(17)», «(17)Rock» o «17» · «(17)», «(17)Rock» or «17»
         if (g.startsWith("(")) {
             int close = g.indexOf(')');
             if (close > 1) {
@@ -515,7 +534,7 @@ public final class Library {
         }
     }
 
-    /** Portada de la carpeta del álbum (cover.jpg, folder.jpg…). */
+    /** Portada de la carpeta del álbum (cover.jpg, folder.jpg…). · Album folder cover (cover.jpg, folder.jpg…). */
     private static String cover(File dir) {
         if (dir == null) return null;
         String[] names = dir.list();
@@ -531,7 +550,7 @@ public final class Library {
         return null;
     }
 
-    /** Primer número del texto («2019-05-01» → 2019, «03/12» → 3). */
+    /** Primer número del texto («2019-05-01» → 2019, «03/12» → 3). · First number in the text («2019-05-01» → 2019, «03/12» → 3). */
     private static int leadingInt(String v) {
         if (v == null) return 0;
         int i = 0, n = 0;
@@ -540,7 +559,7 @@ public final class Library {
         return n;
     }
 
-    /** FNV-1a de 64 bits: id estable por ruta (para la cola guardada y Me gusta). */
+    /** FNV-1a de 64 bits: id estable por ruta (para la cola guardada y Me gusta). · 64-bit FNV-1a: stable id per path (for the saved queue and Me gusta). */
     static long hash64(String s) {
         long h = 0xcbf29ce484222325L;
         for (int i = 0; i < s.length(); i++) {
@@ -595,6 +614,9 @@ public final class Library {
             }
             // A disco antes de renombrar: si el Y1 se apaga en crudo (`reboot -p`), la
             // caché no queda vacía ni a medias.
+            //
+            // To disk before renaming: if the Y1 is powered off hard (`reboot -p`), the
+            // cache is neither empty nor half-written.
             w.flush();
             out.getFD().sync();
             w.close();
@@ -610,10 +632,10 @@ public final class Library {
         return v.replace(TAB, ' ').replace('\n', ' ').replace('\r', ' ');
     }
 
-    /** Borra la caché de etiquetas: la próxima carga lo relee todo. */
+    /** Borra la caché de etiquetas: la próxima carga lo relee todo. · Deletes the tag cache: the next load re-reads everything. */
     public static void forget(Context c) { new File(c.getFilesDir(), "biblioteca.tsv").delete(); }
 
-    // --- Archivos ---------------------------------------------------------------
+    // --- Archivos · Files ---------------------------------------------------------------
     private static final String[] AUDIO = {".mp3", ".flac", ".ogg", ".m4a", ".aac", ".wav", ".opus", ".wma", ".ape", ".mp4"};
 
     public static boolean isAudio(String name) {
@@ -622,7 +644,7 @@ public final class Library {
         return false;
     }
 
-    /** Tarjeta y almacenamiento interno, los que estén montados. */
+    /** Tarjeta y almacenamiento interno, los que estén montados. · Card and internal storage, whichever are mounted. */
     public static List<java.io.File> roots() {
         List<java.io.File> out = new ArrayList<>();
         java.util.HashSet<String> seen = new java.util.HashSet<>();
@@ -634,7 +656,7 @@ public final class Library {
         return out;
     }
 
-    /** Rutas de almacenamiento posibles, estén montadas o no. */
+    /** Rutas de almacenamiento posibles, estén montadas o no. · Possible storage paths, mounted or not. */
     private static java.util.LinkedHashSet<String> storagePaths() {
         java.util.LinkedHashSet<String> paths = new java.util.LinkedHashSet<>();
         paths.add(android.os.Environment.getExternalStorageDirectory().getAbsolutePath());
@@ -643,11 +665,14 @@ public final class Library {
         return paths;
     }
 
-    // --- Carpetas desde la biblioteca --------------------------------------------
+    // --- Carpetas desde la biblioteca · Folders from the library --------------------------
     // Al encender, Liquid arranca ~5 s antes de que se monte la tarjeta. Mientras
     // tanto, Carpetas sale de la biblioteca precargada de la caché. Solo en el hilo de UI.
+    //
+    // On boot, Liquid starts ~5 s before the card is mounted. Meanwhile, Folders
+    // comes from the library preloaded from the cache. UI thread only.
 
-    /** Los almacenamientos con música en la biblioteca, aunque aún no estén montados. */
+    /** Los almacenamientos con música en la biblioteca, aunque aún no estén montados. · Storages with music in the library, even if not mounted yet. */
     public List<java.io.File> cachedRoots() {
         List<java.io.File> out = new ArrayList<>();
         for (String p : storagePaths()) {
@@ -659,7 +684,7 @@ public final class Library {
         return out;
     }
 
-    /** Subcarpetas y canciones de una carpeta según la biblioteca, sin tocar la tarjeta. */
+    /** Subcarpetas y canciones de una carpeta según la biblioteca, sin tocar la tarjeta. · Subfolders and songs of a folder according to the library, without touching the card. */
     public void cachedChildren(java.io.File dir, java.util.Collection<java.io.File> dirs,
                                java.util.Collection<java.io.File> audio) {
         String base = dir.getAbsolutePath() + "/";
@@ -673,11 +698,11 @@ public final class Library {
         }
     }
 
-    /** La pista de la biblioteca para ese archivo, o una provisional con el nombre del archivo. */
+    /** La pista de la biblioteca para ese archivo, o una provisional con el nombre del archivo. · The library track for that file, or a provisional one with the file name. */
     public Track trackFor(java.io.File f) {
         Track t = byPath.get(f.getAbsolutePath().toLowerCase());
         if (t != null) return t;
-        // «../», enlaces como /sdcard → /storage/…: se busca por la ruta real.
+        // «../», enlaces como /sdcard → /storage/…: se busca por la ruta real. · «../», links like /sdcard → /storage/…: looked up by real path.
         t = byPath.get(canonical(f));
         if (t != null) return t;
         t = new Track();
@@ -695,7 +720,7 @@ public final class Library {
         try { return f.getCanonicalPath().toLowerCase(); } catch (java.io.IOException e) { return f.getAbsolutePath().toLowerCase(); }
     }
 
-    /** Lee una lista .m3u / .m3u8: rutas absolutas, relativas o con barras de Windows. */
+    /** Lee una lista .m3u / .m3u8: rutas absolutas, relativas o con barras de Windows. · Reads a .m3u / .m3u8 playlist: absolute, relative or Windows-style paths. */
     public List<Track> readPlaylist(java.io.File f) {
         List<Track> out = new ArrayList<>();
         try {
@@ -705,10 +730,10 @@ public final class Library {
                 line = line.replace("\uFEFF", "").trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 line = line.replace('\\', '/');
-                if (line.length() > 2 && line.charAt(1) == ':') line = line.substring(2);   // «D:/Music/…»
+                if (line.length() > 2 && line.charAt(1) == ':') line = line.substring(2);   // «D:/Music/…» · «D:/Music/…»
                 java.io.File item = line.startsWith("/") ? new java.io.File(line) : new java.io.File(f.getParentFile(), line);
                 if (!item.exists() && line.startsWith("/")) {
-                    // Ruta de PC («/Music/x.mp3»): se busca en cada almacenamiento.
+                    // Ruta de PC («/Music/x.mp3»): se busca en cada almacenamiento. · PC path («/Music/x.mp3»): looked up in each storage.
                     for (java.io.File root : roots()) {
                         java.io.File alt = new java.io.File(root, line);
                         if (alt.exists()) { item = alt; break; }
@@ -721,10 +746,10 @@ public final class Library {
         return out;
     }
 
-    /** Listas en las carpetas «Playlists» y «Music» de cada almacenamiento. */
+    /** Listas en las carpetas «Playlists» y «Music» de cada almacenamiento. · Playlists in each storage's «Playlists» and «Music» folders. */
     public static List<java.io.File> playlists() {
         List<java.io.File> out = new ArrayList<>();
-        java.util.HashSet<String> seen = new java.util.HashSet<>();   // FAT no distingue mayúsculas
+        java.util.HashSet<String> seen = new java.util.HashSet<>();   // FAT no distingue mayúsculas · FAT is case-insensitive
         for (java.io.File root : roots()) {
             for (String dir : new String[]{"Playlists", "playlists", "Music", "Listas"}) {
                 java.io.File[] files = new java.io.File(root, dir).listFiles();
@@ -735,7 +760,7 @@ public final class Library {
                 }
             }
         }
-        // En el orden de los archivos (01_…, 02_…), que es el que eligió quien las hizo.
+        // En el orden de los archivos (01_…, 02_…), que es el que eligió quien las hizo. · In file order (01_…, 02_…), the one chosen by whoever made them.
         java.util.Collections.sort(out, new java.util.Comparator<java.io.File>() {
             @Override public int compare(java.io.File a, java.io.File b) { return a.getName().compareToIgnoreCase(b.getName()); }
         });
@@ -746,6 +771,10 @@ public final class Library {
      * Nombre visible de una lista: sin extensión, sin el número de orden
      * («01_», «02 - ») y con espacios en vez de guiones bajos.
      * «01_Epic_Anthems.m3u8» → «Epic Anthems». El archivo no se toca.
+     *
+     * Visible name of a playlist: no extension, no order number («01_», «02 - »)
+     * and spaces instead of underscores. «01_Epic_Anthems.m3u8» → «Epic Anthems».
+     * The file is not touched.
      */
     public static String playlistName(java.io.File f) {
         String n = f.getName().replaceFirst("(?i)\\.m3u8?$", "");
@@ -756,7 +785,7 @@ public final class Library {
 
     private static String clean(String v, String def) {
         if (v == null) return def;
-        v = v.replace("\u0000", "").trim();   // algunos MP3 traen relleno nulo
+        v = v.replace("\u0000", "").trim();   // algunos MP3 traen relleno nulo · some MP3s carry null padding
         if (v.isEmpty() || "<unknown>".equals(v)) return def;
         return v;
     }
@@ -768,7 +797,7 @@ public final class Library {
         return dot > 0 ? n.substring(0, dot) : n;
     }
 
-    /** Letra índice: sin tildes, en mayúscula; lo que no es letra va a «#». */
+    /** Letra índice: sin tildes, en mayúscula; lo que no es letra va a «#». · Index letter: no accents, uppercase; anything that is not a letter goes to «#». */
     public static String letterOf(String s) {
         if (s == null || s.isEmpty()) return "#";
         String n = Normalizer.normalize(s.substring(0, Math.min(2, s.length())), Normalizer.Form.NFD);

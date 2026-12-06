@@ -28,6 +28,21 @@ import app.liquidy1.Prefs;
  * velocidad de la rueda y, quieto 400 ms, vuelve a ser blanco en 200 ms.
  * La hoja es vidrio horneado (GlassBake.sheet). «Menos movimiento»: solo
  * fundido y el mando sin transformarse.
+ *
+ * Brightness: a sheet sliding up from the bottom, over Control Center or
+ * Settings, with the large value and a slider with a glass knob. The wheel
+ * adjusts 1% per notch (5% if fast) and applies brightness to the window live;
+ * center saves to the system and ↩ restores the previous one.
+ *
+ * It enters in 280 ms and leaves in 200 ms with the drawer curve, the same way;
+ * the background dims to 40%. Opened from Control Center, it grows out of the
+ * brightness button (0.9 → 1 with a fade, 240 / 180 ms).
+ *
+ * Knob as in iOS 26: at rest it is a white disc; when turned it swells and
+ * becomes clear glass that magnifies the track below (a liquid lens over a strip
+ * baked with the track and fill), widens with wheel speed and, still for 400 ms,
+ * goes back to white in 200 ms. The sheet is baked glass (GlassBake.sheet).
+ * «Menos movimiento»: fade only and the knob without transforms.
  */
 public final class BrightnessSheet extends View {
     private static final int MIN = 5, MAX = 100;
@@ -37,7 +52,7 @@ public final class BrightnessSheet extends View {
     private final LiquidActivity app;
     private final Anim openA = new Anim(0), fillA = new Anim(0), edgeA = new Anim(0);
     private final Anim liftA = new Anim(0), widthA = new Anim(0);
-    private boolean pop;                   // abierta desde un botón: brota de él
+    private boolean pop;                   // abierta desde un botón: brota de él · opened from a button: grows out of it
     private float popX, popY;
     private final Runnable settle = new Runnable() {
         @Override public void run() {
@@ -51,13 +66,13 @@ public final class BrightnessSheet extends View {
     private final RectF r = new RectF();
     private Bitmap knob;
 
-    // --- Vidrio horneado ------------------------------------------------------
+    // --- Vidrio horneado · Baked glass ----------------------------------------------
     private static final float PX = 8, PY = 96;
     private static final int PW = 464, PH = 256;
     private static Bitmap bake;
     private static String bakeKey;
     private static boolean baking;
-    /** Tira bajo el mando (hoja + pista + relleno): lo que la lente aumenta. */
+    /** Tira bajo el mando (hoja + pista + relleno): lo que la lente aumenta. · Strip under the knob (sheet + track + fill): what the lens magnifies. */
     private static final int SX = 10, SY = 232, SW = 460, SH = 80;
     private Bitmap strip;
     private float stripFill = -1;
@@ -84,7 +99,7 @@ public final class BrightnessSheet extends View {
         }, "hornear brillo").start();
     }
 
-    /** Rehace la tira cuando cambia el relleno (solo mientras el mando es lente). */
+    /** Rehace la tira cuando cambia el relleno (solo mientras el mando es lente). · Rebuilds the strip when the fill changes (only while the knob is a lens). */
     private Bitmap strip(float fill) {
         if (strip == null) strip = Bitmap.createBitmap(SW, SH, Bitmap.Config.ARGB_8888);
         if (fill == stripFill) return strip;
@@ -99,7 +114,7 @@ public final class BrightnessSheet extends View {
 
     private final Paint trackP = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    /** Pista (vidrio hundido) y relleno crema. */
+    /** Pista (vidrio hundido) y relleno crema. · Track (sunken glass) and cream fill. */
     private void drawTrack(Canvas c, float fill) {
         Paint p = trackP;
         p.setStyle(Paint.Style.FILL);
@@ -109,7 +124,7 @@ public final class BrightnessSheet extends View {
         p.setColor(Look.CREAM);
         r.set(TRACK_L, TRACK_T, TRACK_L + (TRACK_R - TRACK_L) * fill, TRACK_B);
         c.drawRoundRect(r, 10, 10, p);
-        // Hundida: sombra fina arriba por dentro, luz abajo.
+        // Hundida: sombra fina arriba por dentro, luz abajo. · Sunken: thin shadow inside on top, light below.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1f);
         p.setColor(0x33000000);
@@ -141,7 +156,7 @@ public final class BrightnessSheet extends View {
         start();
     }
 
-    /** Desde un botón (Centro de control): la hoja brota de (x, y). */
+    /** Desde un botón (Centro de control): la hoja brota de (x, y). · From a button (Control Center): the sheet grows out of (x, y). */
     public void openFrom(float x, float y) {
         if (open) return;
         pop = true;
@@ -163,7 +178,7 @@ public final class BrightnessSheet extends View {
         invalidate();
     }
 
-    /** Cierra; con save escribe el ajuste del sistema, si no restaura el de antes. */
+    /** Cierra; con save escribe el ajuste del sistema, si no restaura el de antes. · Closes; with save it writes the system setting, otherwise it restores the previous one. */
     public void close(boolean save) {
         if (!open) return;
         open = false;
@@ -187,7 +202,7 @@ public final class BrightnessSheet extends View {
         int step = speed >= 4 ? 5 : 1;
         int n = Math.max(MIN, Math.min(MAX, value + dir * step));
         if (n == value) {
-            // Tope: el mando se pasa 4 px y vuelve.
+            // Tope: el mando se pasa 4 px y vuelve. · End: the knob overshoots 4 px and returns.
             edgeDir = dir > 0 ? 1 : -1;
             edgeA.snap(0);
             edgeA.to(1, Motion.VOL_EDGE_IN, Ease.OUT);
@@ -217,7 +232,7 @@ public final class BrightnessSheet extends View {
 
     public void onBack() { close(false); }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing ----------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         float k = openA.get();
         if (k <= 0f) return;
@@ -225,7 +240,7 @@ public final class BrightnessSheet extends View {
         boolean reduced = Prefs.reduced();
         c.drawColor(((int) (k * 0.4f * 255)) << 24);
         boolean fade = reduced || pop;
-        // El fundido solo mientras se mueve: abierta del todo, sin capa (cara en el Mali-400).
+        // El fundido solo mientras se mueve: abierta del todo, sin capa (cara en el Mali-400). · The fade only while moving: fully open, no layer (expensive on the Mali-400).
         int layer = fade && k < 1f ? c.saveLayerAlpha(0, 0, 480, 360, (int) (k * 255), Canvas.ALL_SAVE_FLAG) : c.save();
         if (pop && !reduced) {
             float s = 0.9f + 0.1f * k;
@@ -243,16 +258,16 @@ public final class BrightnessSheet extends View {
         Look.text(Look.semibold, 56, Look.CREAM);
         Look.drawTextCentered(c, value + " %", 240, 238, 400);
 
-        // Regulador: pista, relleno (sigue al mando en 80 ms) y mando.
+        // Regulador: pista, relleno (sigue al mando en 80 ms) y mando. · Slider: track, fill (follows the knob in 80 ms) and knob.
         float w = TRACK_R - TRACK_L;
         float fill = Math.max(0f, Math.min(1f, fillA.get()));
         drawTrack(c, fill);
-        // El mando va con el relleno (antes saltaba al valor y el relleno lo perseguía).
+        // El mando va con el relleno (antes saltaba al valor y el relleno lo perseguía). · The knob moves with the fill (before it jumped to the value and the fill chased it).
         float over = reduced ? 0 : edgeA.get() * 4f * edgeDir;
         float kx = TRACK_L + w * fill + over, ky = (TRACK_T + TRACK_B) / 2f;
         float lift = liftA.get();
         if (lift > 0.01f && baked) {
-            // Disco blanco → lente de vidrio claro que aumenta la pista.
+            // Disco blanco → lente de vidrio claro que aumenta la pista. · White disc → clear glass lens that magnifies the track.
             float kw = KNOB + 24 * lift + 16 * widthA.get() * lift, kh = KNOB + 8 * lift;
             int veil = Math.round(0xE6 * (1f - lift) + 0x12 * lift);
             Look.drawLiquidLens(c, strip(fill), SX, SY, kx - kw / 2f, ky - kh / 2f, kw, kh, -1, false, 0f, 0f, veil);
@@ -265,7 +280,7 @@ public final class BrightnessSheet extends View {
         c.restoreToCount(layer);
     }
 
-    /** Mando de vidrio claro: blanco 85 %, filo especular arriba, sombra 0 1 3 negro 15 %. Horneado una vez. */
+    /** Mando de vidrio claro: blanco 85 %, filo especular arriba, sombra 0 1 3 negro 15 %. Horneado una vez. · Clear glass knob: 85% white, specular edge on top, shadow 0 1 3 black 15%. Baked once. */
     private Bitmap knob() {
         if (knob != null) return knob;
         int s = KNOB + KNOB_PAD * 2;

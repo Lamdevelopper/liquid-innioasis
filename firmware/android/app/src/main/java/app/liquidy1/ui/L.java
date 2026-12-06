@@ -16,6 +16,15 @@ import app.liquidy1.Prefs;
  *
  * Los nombres de canciones, artistas y álbumes pasan por aquí, pero no
  * coinciden con ninguna clave (salvo un título idéntico a un texto de menú).
+ *
+ * UI language (Ajustes → Pantalla → Idioma). The code writes texts in Spanish;
+ * in English they are translated as they are drawn: first the exact dictionary,
+ * then rules for texts with numbers or names («1 de 706», «Cola · 706»…).
+ * Multi-line texts are translated line by line. The result is cached, so drawing
+ * creates no objects.
+ *
+ * Song, artist and album names pass through here, but they match no key (except
+ * a title identical to a menu text).
  */
 public final class L {
     private L() {}
@@ -26,16 +35,16 @@ public final class L {
 
     public static boolean english() { return ENGLISH.equals(Prefs.str("idioma", DEFAULT_LANGUAGE)); }
 
-    /** Para fechas: «Lunes 23» o «Monday 23». */
+    /** Para fechas: «Lunes 23» o «Monday 23». · For dates: «Lunes 23» or «Monday 23». */
     public static Locale locale() { return english() ? Locale.ENGLISH : new Locale("es"); }
 
     private static final HashMap<String, String> EN = new HashMap<>();
     private static final android.util.LruCache<String, String> cache = new android.util.LruCache<>(600);
 
-    /** Al cambiar de idioma. */
+    /** Al cambiar de idioma. · On language change. */
     public static void clear() { cache.evictAll(); }
 
-    /** El texto en el idioma elegido. */
+    /** El texto en el idioma elegido. · The text in the chosen language. */
     public static String t(CharSequence cs) {
         if (cs == null) return null;
         String s = cs.toString();
@@ -55,7 +64,7 @@ public final class L {
         } else {
             out = one(s);
         }
-        out = glyphs(out);                 // después de traducir: el diccionario usa los símbolos originales
+        out = glyphs(out);                 // después de traducir: el diccionario usa los símbolos originales · after translating: the dictionary uses the original symbols
         cache.put(s, out);
         return out;
     }
@@ -63,6 +72,10 @@ public final class L {
     /**
      * Inter no trae ⏭ ⏮ ⏯ y Android 4.2 no busca otra fuente: salían como
      * cuadros. Se dibujan con ▶ ◀ ‖, que sí están (en los dos idiomas).
+     *
+     * Inter does not have ⏭ ⏮ ⏯ and Android 4.2 does not look for another font:
+     * they showed as boxes. They are drawn with ▶ ◀ ‖, which are present (in both
+     * languages).
      */
     private static String glyphs(String s) {
         if (s.indexOf('⏭') < 0 && s.indexOf('⏮') < 0 && s.indexOf('⏯') < 0) return s;
@@ -84,10 +97,10 @@ public final class L {
         return s;
     }
 
-    // --- Reglas para textos con partes variables --------------------------------
+    // --- Reglas para textos con partes variables · Rules for texts with variable parts --
     private static final class Rule {
         final Pattern p;
-        final String tpl;            // $1, $2…; «@1» traduce el grupo 1 con el diccionario
+        final String tpl;            // $1, $2…; «@1» traduce el grupo 1 con el diccionario · $1, $2…; «@1» translates group 1 with the dictionary
         Rule(String re, String tpl) { p = Pattern.compile(re); this.tpl = tpl; }
 
         String apply(Matcher m) {
@@ -126,7 +139,7 @@ public final class L {
                     "The Y1 switches to $1. Your themes, music and Liquid Y1 settings stay saved."),
             new Rule("Versión (.+) · fase 1 \\(núcleo de uso\\)\\.", "Version $1 · phase 1 (core)."),
             new Rule("Repetir: (.+)", "Repeat: @1"),
-            // Sonido: decimales con coma, valores compuestos y la salida del motor.
+            // Sonido: decimales con coma, valores compuestos y la salida del motor. · Sound: decimal commas, composite values and the engine output.
             new Rule("([+−]?\\d+),(\\d) dB", "$1.$2 dB"),
             new Rule("(\\d+),(\\d) kHz", "$1.$2 kHz"),
             new Rule("(\\d+),(\\d)", "$1.$2"),
@@ -144,13 +157,13 @@ public final class L {
             new Rule("Y1 · (.+)", "Y1 · @1"),
             new Rule("Ahora: (.+?) · (.+)", "Now: @1 · @2"),
             new Rule("Auto · (.+)", "Auto · @1"),
-            new Rule("(.+?) · (.+)", "@1 · @2"),       // listas cortas: «Crossfeed · Compresor»
+            new Rule("(.+?) · (.+)", "@1 · @2"),       // listas cortas: «Crossfeed · Compresor» · short lists: «Crossfeed · Compresor»
     };
 
     private static void put(String es, String en) { EN.put(es, en); }
 
     static {
-        // Home y Música
+        // Home y Música · Home and Música
         put("Now Playing", "Now Playing");
         put("Reanudar", "Resume");
         put("Reanudar desde el principio", "Resume from the start");
@@ -245,7 +258,7 @@ public final class L {
         put("Reproducir", "Play");
         put("Ver la lista", "See tracks");
 
-        // Buscar
+        // Buscar · Search
         put("Buscar", "Search");
         put("Gira y pulsa el centro para escribir", "Turn and press center to type");
         put("Busca artistas, álbumes y canciones", "Search artists, albums and songs");
@@ -262,15 +275,15 @@ public final class L {
         put("Artista", "Artist");
         put("Álbum", "Album");
 
-        // Ecualizador
+        // Ecualizador · Equalizer
         put("Gira para oír · centro: usar · ↩ cancelar", "Turn to hear · center: use · ↩ cancel");
 
-        // Letras
+        // Letras · Lyrics
         put("Gira para leer · centro: listo", "Turn to read · center: done");
         put("Centro: desplazar la letra", "Center: scroll the lyrics");
         put("Centro: elegir una línea", "Center: pick a line");
 
-        // Now Playing
+        // Now Playing · Now Playing
         put("Ir al álbum", "Go to album");
         put("Ir al artista", "Go to artist");
         put("Letra", "Lyrics");
@@ -290,7 +303,7 @@ public final class L {
         put("Esta canción no tiene letra (.lrc)", "This song has no lyrics (.lrc)");
         put("⏯ reanuda lo último · Aleatorio en Home", "⏯ resumes the last song · Shuffle on Home");
 
-        // Menú ⋯ común y avisos
+        // Menú ⋯ común y avisos · Common ⋯ menu and notices
         put("Ir a lo que suena", "Go to Now Playing");
         put("Centro de control", "Control Center");
         put("Bloquear teclas", "Lock buttons");
@@ -311,7 +324,7 @@ public final class L {
         put("Mantén 2 s para confirmar", "Hold 2 s to confirm");
         put("Mantén el centro 2 s para confirmar · ↩ cancela", "Hold center 2 s to confirm · ↩ cancels");
 
-        // Centro de control y brillo
+        // Centro de control y brillo · Control Center and brightness
         put("Sonido", "Sound");
         put("Bluetooth", "Bluetooth");
         put("Apagado", "Off");
@@ -327,14 +340,14 @@ public final class L {
         put("Encendiendo · se conecta a lo último emparejado", "Turning on · connects to the last paired device");
         put("Centro: guardar · ↩ cancelar", "Center: save · ↩ cancel");
 
-        // Carga
+        // Carga · Loading
         put("Preparando tu música", "Getting your music ready");
         put("unos segundos", "a few seconds");
         put("Buscando canciones…", "Looking for songs…");
         put("La primera vez tarda un poco · ↩ para usar Liquid mientras tanto", "The first time takes a moment · ↩ to use Liquid meanwhile");
         put("Hay canciones nuevas en la tarjeta · ↩ para usar Liquid mientras tanto", "There are new songs on the card · ↩ to use Liquid meanwhile");
 
-        // Extras
+        // Extras · Extras
         put("Cronómetro", "Stopwatch");
         put("Vuelta", "Lap");
         put("Poner a cero", "Reset");
@@ -350,9 +363,9 @@ public final class L {
         put("Calculadora", "Calculator");
         put("Calendario", "Calendar");
 
-        // Prueba de botones
+        // Prueba de botones · Button test
         put("Prueba de botones", "Button test");
-        put("Pulsa y gira todo · mantén ↩ para salir · se guarda en /Liquid/teclas.txt", "Press and turn everything · hold ↩ to exit · saved to /Liquid/teclas.txt");
+        put("Pulsa y gira todo · mantén ↩ para salir · se guarda en /Liquid/keys.txt", "Press and turn everything · hold ↩ to exit · saved to /Liquid/keys.txt");
         put("Esperando una tecla…", "Waiting for a button…");
         put("Centro", "Center");
         put("Atrás", "Back");
@@ -363,7 +376,7 @@ public final class L {
         put("Volumen +", "Volume +");
         put("Volumen −", "Volume −");
 
-        // Ajustes
+        // Ajustes · Settings
         put("Restablecer este ajuste", "Reset this setting");
         put("Rueda y botones", "Wheel & buttons");
         put("Sonido de la rueda", "Wheel sound");
@@ -402,10 +415,10 @@ public final class L {
         put("Volver al firmware de fábrica", "Return to factory firmware");
         put("Solo si quieres quitarlo todo: para usar el launcher original o Rockbox basta con «Ir a serie» o ↩ 5 s.",
                 "Only if you want to remove everything: to use the original launcher or Rockbox, «Go to stock» or ↩ 5 s is enough.");
-        put("Se guarda un respaldo de ajustes, cola y Me gusta en /Liquid/respaldo. Tu música y tus temas no se tocan.",
-                "Settings, queue and Liked are backed up to /Liquid/respaldo. Your music and themes aren't touched.");
+        put("Se guarda un respaldo de ajustes, cola y Me gusta en /Liquid/Backup. Tu música y tus temas no se tocan.",
+                "Settings, queue and Liked are backed up to /Liquid/Backup. Your music and themes aren't touched.");
         put("Listo", "Done");
-        put("Respaldo guardado en /Liquid/respaldo.", "Backup saved to /Liquid/respaldo.");
+        put("Respaldo guardado en /Liquid/Backup.", "Backup saved to /Liquid/Backup.");
         put("No se pudo escribir el respaldo en la tarjeta.", "Couldn't write the backup to the card.");
         put("1. Conecta el Y1 al ordenador.", "1. Connect the Y1 to the computer.");
         put("2. Abre Innioasis Updater e instala el firmware de serie (o Better-Y).", "2. Open Innioasis Updater and install the stock firmware (or Better-Y).");
@@ -428,12 +441,13 @@ public final class L {
         put("Sin permiso para cambiarlo", "No permission to change it");
         put("Sin tarjeta", "No card");
         put("En uso", "In use");
+        put("Actual", "Current");
         put("Ya estás en Liquid Y1", "You're already in Liquid Y1");
         put("Instalado", "Installed");
         put("Para volver a Liquid Y1, mantén ↩ 5 s.", "To come back to Liquid Y1, hold ↩ 5 s.");
         put("Cambiar de launcher", "Change launcher");
 
-        // Valores
+        // Valores · Values
         put("Sí", "Yes");
         put("No", "No");
         put("no", "off");
@@ -454,6 +468,7 @@ public final class L {
         put("Grafito", "Graphite");
         put("Marea", "Tide");
         put("Liquid claro", "Liquid light");
+        put("Pulsa el centro para usarlo", "Press the center to use it");
         put("Nácar", "Pearl");
         put("Ónix", "Onyx");
         put("Predeterminada", "Default");
@@ -461,7 +476,7 @@ public final class L {
         put("Tintada", "Tinted");
         put("Transparente", "Clear");
 
-        // Sonido (motor de audio, plan 018)
+        // Sonido (motor de audio) · Sound (audio engine)
         put("Motor de audio", "Audio engine");
         put("Liquid · alta fidelidad", "Liquid · high fidelity");
         put("Android · anterior", "Android · previous");
@@ -618,7 +633,7 @@ public final class L {
         put("El motor elegido se conserva.", "The chosen engine is kept.");
         put("Sonido en neutro", "Sound reset to neutral");
 
-        // Perfiles de sonido (plan 019)
+        // Perfiles de sonido · Sound profiles
         put("Perfil", "Profile");
         put("Perfil de sonido", "Sound profile");
         put("Tus ajustes de Sonido, tal como los dejaste", "Your Sound settings, just as you left them");

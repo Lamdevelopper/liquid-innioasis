@@ -32,6 +32,19 @@ import java.util.List;
  * («su -c cat /dev/input/eventN»), como hace Solar. Leer no se los quita al
  * sistema: el otro launcher sigue funcionando igual.
  * Si no hay root, no hace nada (para volver hará falta el ordenador).
+ *
+ * Guardian (Liquid is the home app, but another app may be in front: the radio,
+ * Photos…): every 500 ms it checks which activity is on top and, if it is the
+ * stock launcher or another launcher, returns to Liquid. It triggers on ↩ in a
+ * stock screen, which shares a task with the stock launcher. If «Go to stock»
+ * was chosen (Inicio.KEY ≠ «liquid»), the guardian does nothing.
+ *
+ * While the stock launcher (or Rockbox) is in charge, it listens to the Y1
+ * buttons and returns to Liquid if ↩ is held for 5 s. An Android 4.2 app does
+ * not receive keys from another app, so it reads raw events with root
+ * («su -c cat /dev/input/eventN»), as Solar does. Reading does not take them
+ * from the system: the other launcher keeps working as usual.
+ * Without root it does nothing (getting back then needs a computer).
  */
 public final class Atajo extends Service {
     public static final long HOLD_MS = 5000;
@@ -41,7 +54,7 @@ public final class Atajo extends Service {
     private static final long GUARD_MS = 500;
     private java.util.Set<String> launchers;
 
-    /** Componentes de pantalla de inicio que no son Liquid (serie, Rockbox…). */
+    /** Componentes de pantalla de inicio que no son Liquid (serie, Rockbox…). · Home-screen components that are not Liquid (stock, Rockbox…). */
     private java.util.Set<String> launchers() {
         if (launchers != null) return launchers;
         launchers = new java.util.HashSet<>();
@@ -51,7 +64,7 @@ public final class Atajo extends Service {
                 launchers.add(ri.activityInfo.packageName + "/" + ri.activityInfo.name);
             }
         }
-        // El de serie pasa por SplashActivity y se queda en MainActivity.
+        // El de serie pasa por SplashActivity y se queda en MainActivity. · The stock one goes through SplashActivity and stays on MainActivity.
         launchers.add("com.innioasis.y1/com.innioasis.y1.activity.MainActivity");
         return launchers;
     }
@@ -61,7 +74,7 @@ public final class Atajo extends Service {
         @Override public void run() {
             if (!running) return;
             h.postDelayed(this, GUARD_MS);
-            if (!"liquid".equals(Prefs.str(Inicio.KEY, "liquid"))) return;   // eligió otro launcher
+            if (!"liquid".equals(Prefs.str(Inicio.KEY, "liquid"))) return;   // eligió otro launcher · another launcher was chosen
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null && !pm.isScreenOn()) return;
             try {
@@ -82,7 +95,7 @@ public final class Atajo extends Service {
         h.removeCallbacks(guard);
         String from = Prefs.str(Inicio.KEY, "liquid");
         Prefs.put(Inicio.KEY, "liquid");
-        // Volver de otro launcher (no de la radio o Fotos): su música se calla.
+        // Volver de otro launcher (no de la radio o Fotos): su música se calla. · Back from another launcher (not from the radio or Photos): its music is stopped.
         if (!"liquid".equals(from)) app.liquidy1.media.Player.get(this).claimAudioFrom(from);
         if (buzz) {
             Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
@@ -107,7 +120,7 @@ public final class Atajo extends Service {
         @Override public void run() { back(true); }
     };
 
-    /** START_STICKY puede rehacer el servicio en un proceso nuevo, sin LiquidActivity. */
+    /** START_STICKY puede rehacer el servicio en un proceso nuevo, sin LiquidActivity. · START_STICKY may recreate the service in a new process, without LiquidActivity. */
     @Override public void onCreate() {
         super.onCreate();
         Prefs.init(this);
@@ -135,7 +148,7 @@ public final class Atajo extends Service {
         return START_STICKY;
     }
 
-    /** Los controles del propio Y1: dispositivos «mtk-*» con teclas. */
+    /** Los controles del propio Y1: dispositivos «mtk-*» con teclas. · The Y1's own controls: «mtk-*» devices with keys. */
     private static List<String> y1Devices() {
         List<String> out = new ArrayList<>();
         try {
@@ -157,11 +170,11 @@ public final class Atajo extends Service {
             @Override public void run() {
                 Process p = null;
                 try {
-                    // exec: el lector es «cat» directamente, sin búfer de stdio.
+                    // exec: el lector es «cat» directamente, sin búfer de stdio. · exec: the reader is «cat» directly, with no stdio buffer.
                     p = Runtime.getRuntime().exec(new String[]{"su", "-c", "exec cat " + dev});
                     synchronized (readers) { readers.add(p); }
                     DataInputStream in = new DataInputStream(p.getInputStream());
-                    byte[] ev = new byte[16];                 // struct input_event en 32 bits
+                    byte[] ev = new byte[16];                 // struct input_event en 32 bits · struct input_event in 32 bits
                     while (running) {
                         in.readFully(ev);
                         int type = (ev[8] & 0xff) | (ev[9] & 0xff) << 8;
@@ -173,7 +186,7 @@ public final class Atajo extends Service {
                         }
                     }
                 } catch (IOException e) {
-                    // Sin root o el lector se cerró.
+                    // Sin root o el lector se cerró. · No root, or the reader closed.
                     String err = "";
                     try {
                         if (p != null) {

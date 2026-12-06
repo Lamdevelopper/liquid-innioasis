@@ -5,7 +5,7 @@ import android.media.MediaPlayer;
 
 import app.liquidy1.media.Sound;
 
-/** El motor anterior: MediaPlayer de Android, con el ecualizador de preajustes del sistema. */
+/** El motor anterior: MediaPlayer de Android, con el ecualizador de preajustes del sistema. · The previous engine: Android's MediaPlayer, with the system preset equalizer. */
 public final class MediaDeck implements Deck {
     private final MediaPlayer mp = new MediaPlayer();
     private boolean prepared;

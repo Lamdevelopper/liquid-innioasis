@@ -30,6 +30,12 @@ import app.liquidy1.ui.Look;
  * selección cambia en el mismo paso; solo el desplazamiento anima, y
  * cualquier otra tecla lo deja en su sitio. El centro da la vuelta al álbum
  * y muestra sus pistas; ⏮ ⏭ saltan de letra.
+ *
+ * Cover Flow: the wheel moves through albums and a spring with 0.85 damping ratio
+ * and 0.3 s response carries the row to the chosen cover, with the wheel's
+ * inertia. Selection changes on the same step; only the displacement animates,
+ * and any other key settles it. Center flips the album and shows its tracks;
+ * ⏮ ⏭ skip by letter.
  */
 public final class CoverFlowScreen extends Screen {
     private static final int SIZE = 168, R = 8;
@@ -46,12 +52,12 @@ public final class CoverFlowScreen extends Screen {
     private final Paint bg = new Paint();
     private final RectF coverRect = new RectF(0, 0, SIZE, SIZE);
     private static final int TRACK_ROWS = 5;
-    // Resorte (Apple): razón de amortiguación 0,85 y respuesta 0,30 s.
-    private static final float OMEGA = (float) (2 * Math.PI / 0.30);   // 20,944 rad/s
-    private static final float STIFF = OMEGA * OMEGA;                    // 438,65 s⁻²
-    private static final float DAMP = 2 * 0.85f * OMEGA;                 // 35,605 s⁻¹
+    // Resorte (Apple): razón de amortiguación 0,85 y respuesta 0,30 s. · Spring (Apple): 0.85 damping ratio and 0.30 s response.
+    private static final float OMEGA = (float) (2 * Math.PI / 0.30);   // 20,944 rad/s · 20.944 rad/s
+    private static final float STIFF = OMEGA * OMEGA;                    // 438,65 s⁻² · 438.65 s⁻²
+    private static final float DAMP = 2 * 0.85f * OMEGA;                 // 35,605 s⁻¹ · 35.605 s⁻¹
     private static final float SUBSTEP = 1f / 240f;
-    private float stepDebt;   // tiempo aún sin integrar, en s
+    private float stepDebt;   // tiempo aún sin integrar, en s · time not yet integrated, in s
 
     public CoverFlowScreen(LiquidActivity app, long startAlbumId) {
         super(app, "Cover Flow");
@@ -63,7 +69,7 @@ public final class CoverFlowScreen extends Screen {
 
     private Album album() { return albums.isEmpty() ? null : albums.get(sel); }
 
-    // --- Entrada ----------------------------------------------------------------
+    // --- Entrada · Input ----------------------------------------------------------------
     @Override public void onWheel(int dir, int speed) {
         if (albums.isEmpty()) { app.click.edge(); return; }
         if (flipped) {
@@ -108,7 +114,7 @@ public final class CoverFlowScreen extends Screen {
     @Override public void onCenter() {
         Album a = album();
         if (a == null) { app.click.edge(); return; }
-        pos = sel; vel = 0;   // el resorte llega al instante
+        pos = sel; vel = 0;   // el resorte llega al instante · the spring arrives instantly
         if (!flipped) {
             flipped = true;
             trackSel = 0;
@@ -128,7 +134,7 @@ public final class CoverFlowScreen extends Screen {
     @Override public List<MenuItem> menu() {
         final Album a = album();
         if (a == null) return null;
-        // Vuelta (lista de pistas): la pista elegida a la fila de reproducción.
+        // Vuelta (lista de pistas): la pista elegida a la fila de reproducción. · Flip (track list): the chosen track to the playback row.
         if (flipped && trackSel >= 0 && trackSel < a.tracks.size()) {
             final Track t = a.tracks.get(trackSel);
             final List<Track> one = Collections.singletonList(t);
@@ -152,16 +158,16 @@ public final class CoverFlowScreen extends Screen {
 
     @Override public void onHidden() { pos = sel; vel = 0; stepDebt = 0; running = false; }
 
-    // --- Resorte ------------------------------------------------------------------
-    private boolean running;   // el resorte se movía en el último cuadro
+    // --- Resorte · Spring -----------------------------------------------------------------
+    private boolean running;   // el resorte se movía en el último cuadro · the spring was moving on the last frame
 
     private void animate(boolean kick) {
-        // Solo se reinicia el reloj si estaba parado: en marcha, cada muesca tiraría el tiempo ya transcurrido.
+        // Solo se reinicia el reloj si estaba parado: en marcha, cada muesca tiraría el tiempo ya transcurrido. · The clock is only reset if it was stopped: while running, each notch would throw away the elapsed time.
         if (kick && !running) lastFrame = SystemClock.uptimeMillis();
         postInvalidateOnAnimation();
     }
 
-    /** Avanza el resorte; devuelve true si sigue en movimiento. */
+    /** Avanza el resorte; devuelve true si sigue en movimiento. · Advances the spring; returns true if it is still moving. */
     private boolean step() {
         long now = SystemClock.uptimeMillis();
         stepDebt += Math.min(0.05f, (now - lastFrame) / 1000f);
@@ -176,7 +182,7 @@ public final class CoverFlowScreen extends Screen {
         return true;
     }
 
-    // --- Dibujo -----------------------------------------------------------------
+    // --- Dibujo · Drawing -------------------------------------------------------------------
     @Override protected void onDraw(Canvas c) {
         boolean moving = step();
         running = moving;
@@ -190,7 +196,7 @@ public final class CoverFlowScreen extends Screen {
             return;
         }
         int center = Math.round(pos);
-        // De los bordes hacia el centro, para que el del medio quede encima.
+        // De los bordes hacia el centro, para que el del medio quede encima. · From the edges toward the center, so the middle one stays on top.
         for (int k = 5; k >= 1; k--) {
             drawCover(c, center - k);
             drawCover(c, center + k);
@@ -211,10 +217,10 @@ public final class CoverFlowScreen extends Screen {
 
     private void drawCover(Canvas c, int i) {
         if (i < 0 || i >= albums.size()) return;
-        float d = i - pos;                       // distancia al centro, fraccionaria
+        float d = i - pos;                       // distancia al centro, fraccionaria · distance to center, fractional
         float ad = Math.abs(d);
         if (ad > 5.5f) return;
-        float side = Math.min(1f, ad);           // 0 = centro, 1 = de lado
+        float side = Math.min(1f, ad);           // 0 = centro, 1 = de lado · 0 = center, 1 = at the side
         float sign = Math.signum(d);
         float x = 240 + sign * (side * 112 + Math.max(0, ad - 1) * 36);
         float angle = -sign * side * 62;
@@ -237,13 +243,13 @@ public final class CoverFlowScreen extends Screen {
         if (b != null) c.drawBitmap(b, 0, 0, p);
         else {
             int al = p.getAlpha();
-            // Sin carátula también se atenúa al girar un álbum, como las que la tienen.
+            // Sin carátula también se atenúa al girar un álbum, como las que la tienen. · Without a cover it also dims when flipping an album, like the ones that have one.
             int layer = al < 255 ? c.saveLayerAlpha(0, 0, SIZE, SIZE, al, Canvas.ALL_SAVE_FLAG) : -1;
             ListScreen.drawArtPlaceholder(c, a.title, 0, 0, SIZE, R);
             if (layer >= 0) c.restoreToCount(layer);
             p.setAlpha(al);
         }
-        // Sombra hacia el fondo en las de los lados.
+        // Sombra hacia el fondo en las de los lados. · Shadow toward the background on the side ones.
         if (side > 0) {
             p.setColor(0x000000);
             p.setAlpha((int) (side * 110 * (flipped && i != sel ? 0.4f : 1f)));

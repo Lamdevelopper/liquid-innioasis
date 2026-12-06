@@ -13,6 +13,9 @@ import app.liquidy1.ui.Look;
 /**
  * Cronómetro: centro arranca y para; ⏭ marca vuelta mientras corre; ⏮
  * pone a cero cuando está parado. Sigue contando si se sale de la pantalla.
+ *
+ * Stopwatch: center starts and stops; ⏭ marks a lap while running; ⏮ resets
+ * when stopped. It keeps counting if you leave the screen.
  */
 public final class CronometroScreen extends Screen {
     private static long startedAt, accumulated;
@@ -23,7 +26,7 @@ public final class CronometroScreen extends Screen {
 
     private long elapsed() { return accumulated + (running ? SystemClock.uptimeMillis() - startedAt : 0); }
 
-    /** Para la tarjeta de Extras: el tiempo que se ve y si corre. */
+    /** Para la tarjeta de Extras: el tiempo que se ve y si corre. · For the Extras card: the time shown and whether it is running. */
     static String shown() { return fmt(accumulated + (running ? SystemClock.uptimeMillis() - startedAt : 0)); }
 
     static boolean isRunning() { return running; }
@@ -35,7 +38,7 @@ public final class CronometroScreen extends Screen {
         invalidate();
     }
 
-    /** Menú ⋯: lo mismo que ⏭ / ⏮, para quien no lo recuerde. */
+    /** Menú ⋯: lo mismo que ⏭ / ⏮, para quien no lo recuerde. · ⋯ menu: the same as ⏭ / ⏮, for those who do not remember it. */
     @Override public List<MenuItem> menu() {
         List<MenuItem> m = new ArrayList<>();
         if (running) m.add(new MenuItem("Vuelta", "timer", () -> onPrevNext(1)));

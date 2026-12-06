@@ -14,10 +14,15 @@ import java.util.regex.Pattern;
  * nombre. Con marcas «[mm:ss.xx]» es sincronizada (`times` != null, en ms y
  * ordenada); sin marcas, cada línea del archivo es una línea de la letra.
  * Se guarda la última leída: Now Playing y la pantalla de letras la comparten.
+ *
+ * A track's lyrics: the `.lrc` (or `.txt`) next to the file, with the same name.
+ * With «[mm:ss.xx]» marks it is synced (`times` != null, in ms and sorted);
+ * without marks, each file line is a lyric line. The last one read is cached:
+ * Now Playing and the lyrics screen share it.
  */
 public final class Lyrics {
     public final List<String> lines;
-    /** Inicio de cada línea en ms; null si la letra no está sincronizada. */
+    /** Inicio de cada línea en ms; null si la letra no está sincronizada. · Start of each line in ms; null if the lyrics are not synced. */
     public final long[] times;
 
     private Lyrics(List<String> lines, long[] times) {
@@ -27,7 +32,7 @@ public final class Lyrics {
 
     public boolean synced() { return times != null; }
 
-    /** Línea que suena en `posMs` (la última que ya empezó); −1 antes de la primera. */
+    /** Línea que suena en `posMs` (la última que ya empezó); −1 antes de la primera. · Line playing at `posMs` (the last one that has started); −1 before the first. */
     public int lineAt(long posMs) {
         if (times == null) return -1;
         int n = -1;
@@ -38,11 +43,11 @@ public final class Lyrics {
     }
 
     private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]");
-    private static final Pattern META = Pattern.compile("^\\[[a-zA-Z]+:.*]$");   // [ar:…], [ti:…], [offset:…]
+    private static final Pattern META = Pattern.compile("^\\[[a-zA-Z]+:.*]$");   // [ar:…], [ti:…], [offset:…] · metadata tags
     private static long cachedId = Long.MIN_VALUE;
     private static Lyrics cached;
 
-    /** La letra de `t`, o null si no tiene. */
+    /** La letra de `t`, o null si no tiene. · The lyrics of `t`, or null if it has none. */
     public static synchronized Lyrics get(Library.Track t) {
         if (t == null) return null;
         if (t.id == cachedId) return cached;
@@ -83,7 +88,7 @@ public final class Lyrics {
             return null;
         }
         if (!synced.isEmpty()) {
-            // Orden por tiempo (inserción: las letras son cortas).
+            // Orden por tiempo (inserción: las letras son cortas). · Sort by time (insertion: lyrics are short).
             for (int i = 1; i < times.size(); i++) {
                 for (int j = i; j > 0 && times.get(j) < times.get(j - 1); j--) {
                     Long tt = times.get(j); times.set(j, times.get(j - 1)); times.set(j - 1, tt);
@@ -94,7 +99,7 @@ public final class Lyrics {
             for (int i = 0; i < arr.length; i++) arr[i] = times.get(i);
             return new Lyrics(synced, arr);
         }
-        // Sin marcas: quita las líneas vacías del principio y del final.
+        // Sin marcas: quita las líneas vacías del principio y del final. · Without marks: strips empty lines from the start and end.
         while (!plain.isEmpty() && plain.get(0).isEmpty()) plain.remove(0);
         while (!plain.isEmpty() && plain.get(plain.size() - 1).isEmpty()) plain.remove(plain.size() - 1);
         return plain.isEmpty() ? null : new Lyrics(plain, null);

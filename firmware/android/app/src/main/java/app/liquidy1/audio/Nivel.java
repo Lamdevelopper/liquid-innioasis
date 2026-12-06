@@ -25,16 +25,24 @@ import app.liquidy1.library.Library;
  * con la prioridad más baja y guarda lo medido en files/volumen.tsv.
  *
  * En canciones de más de 90 s mide 8 tramos de 8 s repartidos (validado en el PC
- * contra la canción entera: ver plans/020-volumen-parejo.md).
+ * contra la canción entera).
+ *
+ * Even volume without tags: measures each track's loudness on the Y1 itself
+ * (ITU-R BS.1770: K-weighting, 400 ms blocks, −70 LUFS and −10 LU gates) and its
+ * peak, like ReplayGain 2.0, with a −18 LUFS reference. It works in the background
+ * at the lowest priority and saves measurements to files/volumen.tsv.
+ *
+ * For tracks over 90 s it measures 8 spread-out 8 s segments (validated on the PC
+ * against the whole track).
  */
 public final class Nivel {
     private Nivel() {}
 
-    /** Referencia de ReplayGain 2.0. */
+    /** Referencia de ReplayGain 2.0. · ReplayGain 2.0 reference. */
     public static final double REF = -18.0;
     private static final int SEGMENTS = 8, SEG_MS = 8000;
 
-    /** 0 No · 1 Pista · 2 Álbum · 3 Automático (álbum en orden, pista en aleatorio). */
+    /** 0 No · 1 Pista · 2 Álbum · 3 Automático (álbum en orden, pista en aleatorio). · 0 Off · 1 Track · 2 Album · 3 Automatic (album in order, track when shuffled). */
     public static int modo() { return Prefs.integer("volumenParejo", 3); }
 
     private static final class M { long size, mtime; double lufs, peak; }
@@ -67,17 +75,17 @@ public final class Nivel {
         M m = medidas.get(path);
         if (m == null) return null;
         File f = new File(path);
-        // Un desfase de zona horaria en la fecha de FAT no invalida la medida (como en Library).
+        // Un desfase de zona horaria en la fecha de FAT no invalida la medida (como en Library). · A timezone offset in the FAT date does not invalidate the measurement (as in Library).
         return m.size == f.length() ? m : null;
     }
 
-    /** {sonoridad LUFS, pico lineal} de la pista; NaN si aún no se midió. */
+    /** {sonoridad LUFS, pico lineal} de la pista; NaN si aún no se midió. · {LUFS loudness, linear peak} of the track; NaN if not measured yet. */
     public static double[] pista(String path) {
         M m = get(path);
         return m == null ? new double[]{Double.NaN, Double.NaN} : new double[]{m.lufs, m.peak};
     }
 
-    /** Sonoridad del álbum (media de energía ponderada por duración) y su pico; NaN si falta alguna. */
+    /** Sonoridad del álbum (media de energía ponderada por duración) y su pico; NaN si falta alguna. · Album loudness (duration-weighted energy average) and its peak; NaN if any is missing. */
     public static double[] album(Library.Album a) {
         if (a == null || a.tracks.isEmpty()) return new double[]{Double.NaN, Double.NaN};
         double e = 0, w = 0, peak = 0;
@@ -92,7 +100,7 @@ public final class Nivel {
         return new double[]{10 * Math.log10(e / w), peak};
     }
 
-    /** Programa la medición: primero lo que va a sonar, luego el resto de la biblioteca. */
+    /** Programa la medición: primero lo que va a sonar, luego el resto de la biblioteca. · Schedules measurement: first what will play, then the rest of the library. */
     public static synchronized void programar(List<Library.Track> primero, List<Library.Track> todas) {
         List<Library.Track> out = new ArrayList<>();
         java.util.HashSet<String> vistos = new java.util.HashSet<>();
@@ -154,7 +162,7 @@ public final class Nivel {
         } catch (Exception ignored) {}
     }
 
-    /** Mide una canción: {LUFS integrados, pico}; null si no se pudo abrir. */
+    /** Mide una canción: {LUFS integrados, pico}; null si no se pudo abrir. · Measures one track: {integrated LUFS, peak}; null if it could not be opened. */
     static double[] medir(String path) {
         DspDeck d = new DspDeck();
         long t0 = SystemClock.uptimeMillis();
@@ -163,7 +171,7 @@ public final class Nivel {
             int fs = d.rate;
             K k = new K(fs);
             int blk = fs * 4 / 10, hop = fs / 10;
-            // Energía ponderada por tramos de 100 ms; los bloques de 400 ms se arman con 4 seguidos.
+            // Energía ponderada por tramos de 100 ms; los bloques de 400 ms se arman con 4 seguidos. · Energy weighted in 100 ms chunks; 400 ms blocks are built from four consecutive chunks.
             ArrayList<Double> sub = new ArrayList<>();
             double peak = 0;
             short[] buf = new short[65536 * 2];
@@ -185,6 +193,9 @@ public final class Nivel {
                     int n = d.read(buf, 65536);
                     // Fin real antes de lo que decía la duración (MP3 VBR): se mide con lo que hay.
                     // Tras el final, el decodificador de MTK no acepta otro salto (error -1011).
+                    //
+                    // Real end before the stated duration (VBR MP3): measure what is there.
+                    // After the end, the MTK decoder rejects another seek (error -1011).
                     if (n < 0) { fin = true; break; }
                     if (n == 0) {
                         if (SystemClock.uptimeMillis() - quieto > 3000) throw new IllegalStateException("el decodificador no avanza");
@@ -201,9 +212,9 @@ public final class Nivel {
                         if (++inSub == hop) { seg.add(acc / hop); acc = 0; inSub = 0; }
                     }
                 }
-                // Los primeros 400 ms de cada tramo calientan los filtros: fuera.
+                // Los primeros 400 ms de cada tramo calientan los filtros: fuera. · The first 400 ms of each segment warm up the filters: discarded.
                 for (int i = 4; i < seg.size(); i++) sub.add(seg.get(i));
-                if (partes) sub.add(Double.NaN);    // separador: los bloques no cruzan tramos
+                if (partes) sub.add(Double.NaN);    // separador: los bloques no cruzan tramos · separator: blocks do not cross segments
                 if (fin) break;
             }
             ArrayList<Double> blocks = new ArrayList<>();
@@ -225,7 +236,7 @@ public final class Nivel {
         }
     }
 
-    /** Compuerta absoluta −70 LUFS y relativa −10 LU (BS.1770-4). */
+    /** Compuerta absoluta −70 LUFS y relativa −10 LU (BS.1770-4). · Absolute gate −70 LUFS and relative gate −10 LU (BS.1770-4). */
     static double gated(List<Double> ms) {
         double sum = 0;
         int n = 0;
@@ -238,7 +249,7 @@ public final class Nivel {
         return n == 0 ? Double.NaN : -0.691 + 10 * Math.log10(sum / n);
     }
 
-    /** Ponderación K para cualquier frecuencia (fórmulas de libebur128). */
+    /** Ponderación K para cualquier frecuencia (fórmulas de libebur128). · K-weighting for any frequency (libebur128 formulas). */
     static final class K {
         private final double b0, b1, b2, a1, a2, c1, c2;
         private double l1, l2, l3, l4, r1, r2, r3, r4;
@@ -260,7 +271,7 @@ public final class Nivel {
 
         void reset() { l1 = l2 = l3 = l4 = r1 = r2 = r3 = r4 = 0; }
 
-        // Estante (forma directa transpuesta II) y luego paso alto [1, −2, 1].
+        // Estante (forma directa transpuesta II) y luego paso alto [1, −2, 1]. · Shelf (transposed direct form II), then high-pass [1, −2, 1].
         double l(double x) {
             double y = b0 * x + l1; l1 = b1 * x - a1 * y + l2; l2 = b2 * x - a2 * y;
             double z = y + l3; l3 = -2 * y - c1 * z + l4; l4 = y - c2 * z;
