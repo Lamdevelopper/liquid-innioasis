@@ -176,6 +176,28 @@ public final class LiquidActivity extends Activity implements KeyRouter.Listener
                     player.seekTo(ms < 0 ? Math.max(0, player.duration() + ms) : ms);
                 }
             }, new IntentFilter("app.liquidy1.SALTO"));
+            // `am broadcast -a app.liquidy1.REPRODUCIR --es ruta /storage/sdcard0/Music/…/x.mp3`: abre esa canción. Para capturas.
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    // --es ruta <archivo>, o --es titulo <título> (la shell de 4.2 no admite paréntesis en rutas).
+                    String ruta = i.getStringExtra("ruta"), titulo = i.getStringExtra("titulo");
+                    app.liquidy1.library.Library lib = app.liquidy1.library.Library.get();
+                    app.liquidy1.library.Library.Track t = null;
+                    if (ruta != null) t = lib.trackFor(new java.io.File(ruta));
+                    else if (titulo != null) for (app.liquidy1.library.Library.Track x : lib.tracks)
+                        if (x.title != null && x.title.equalsIgnoreCase(titulo)) { t = x; break; }
+                    if (t == null) return;
+                    app.liquidy1.library.Library.Album a = lib.albumById.get(t.albumId);
+                    java.util.List<app.liquidy1.library.Library.Track> q = new java.util.ArrayList<>();
+                    int at = 0;
+                    if (a != null) for (app.liquidy1.library.Library.Track x : a.tracks) {
+                        if (x.path.equals(t.path)) at = q.size();
+                        q.add(x);
+                    }
+                    if (q.isEmpty()) q.add(t);
+                    playAndOpen(q, at);   // con su álbum como cola, como si se eligiera en la lista
+                }
+            }, new IntentFilter("app.liquidy1.REPRODUCIR"));
         }
         h.postDelayed(minute, 60000 - System.currentTimeMillis() % 60000);
     }
