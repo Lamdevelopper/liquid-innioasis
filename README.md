@@ -110,18 +110,18 @@ The APK ends up in `firmware/android/app/build/outputs/apk/debug/`. Wallpapers c
 
 ```mermaid
 flowchart TD
-    A["Android 4.2"] --> I{"Inicio"}
+    A["Android 4.2"] --> I{"Start"}
     I -->|by default| L["LiquidActivity<br/>draws every screen"]
     I -->|"↩ held 5 s"| S["Original software<br/>Better-Y · Rockbox"]
     B["Wheel and buttons"] --> K["KeyRouter<br/>physical scan codes"] --> L
     L --> M["Audio engine<br/>64-bit EQ"] --> H["Headphones"]
-    S -. "stock screen left open" .-> G["Atajo<br/>checks every 0.5 s"] -.-> L
+    S -. "stock screen left open" .-> G["Shorcut<br/>checks every 0.5 s"] -.-> L
 ```
 
-- Inicio is the home screen Android opens. It draws nothing: it opens Liquid, or the launcher you switched to.
+- Start is the home screen Android opens, It displays nothing: it opens the Android Pop-up menu to select Liquid, or the other launcher in your Innioasis.
 - LiquidActivity draws every screen by hand at 480 × 360.
 - KeyRouter reads buttons by their physical scan code, because each launcher loads a different key map.
-- Atajo brings you back to Liquid when a stock screen (the radio, for example) leaves you in the original launcher.
+- Shorcut brings you back to Liquid when a stock screen (the radio, for example) leaves you in the original launcher.
 
 ## Still to do, with the community
 
@@ -143,7 +143,7 @@ Help is welcome on any of these. Open an issue to say what you're testing.
 - [Better-Y](https://github.com/Leska1337/better-Y) by Leska1337 and [Rockbox for the Y1](https://github.com/rockbox-y1/rockbox), which Liquid runs alongside.
 - [y1-community](https://github.com/y1-community) for Updater CE and the original software archive.
 - [Inter](https://github.com/rsms/inter), under the SIL Open Font License 1.1.
-- The Pearl and Onyx wallpapers were generated with AI for this project.
+
 
 ## License
 
