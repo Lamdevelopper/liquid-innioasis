@@ -1,0 +1,4 @@
+// Liquid Y1 · launcher para el Innioasis Y1 (Android 4.2.2, API 17).
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

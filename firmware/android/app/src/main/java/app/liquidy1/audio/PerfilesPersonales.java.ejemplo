@@ -1,0 +1,26 @@
+package app.liquidy1.audio;
+
+import java.util.List;
+
+import static app.liquidy1.audio.Perfiles.banda;
+import static app.liquidy1.audio.Perfiles.kv;
+import static app.liquidy1.audio.Perfiles.une;
+
+/**
+ * Copia este archivo como PerfilesPersonales.java (sin .ejemplo) para añadir perfiles
+ * propios. Git lo ignora: tus ajustes no se publican.
+ */
+final class PerfilesPersonales {
+    private PerfilesPersonales() {}
+
+    static void agregar(List<Perfiles.Perfil> todos) {
+        // banda(n.º de banda 0-9, Hz, Q × 10, dB × 10)
+        todos.add(new Perfiles.Perfil("Mi perfil", "Lo que hace, en una línea", une(
+                kv(Ajustes.EQ, 1), banda(0, 120, 7, 30))));
+    }
+
+    /** Género, artista y ruta en minúsculas → nombre del perfil para «Auto», o null. */
+    static String paraPista(String g, String a, String p) {
+        return null;
+    }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- onda de voz: cinco barras redondeadas, la central más alta -->
+  <g data-capa="fondo"><rect x="0" y="0" width="1024" height="1024"/></g>
+  <g data-capa="2" opacity="0.55">
+    <rect x="198" y="394" width="84" height="236" rx="42"/>
+    <rect x="742" y="402" width="84" height="220" rx="42"/>
+  </g>
+  <g data-capa="1" opacity="1">
+    <rect x="334" y="286" width="84" height="452" rx="42"/>
+    <rect x="470" y="202" width="84" height="620" rx="42"/>
+    <rect x="606" y="310" width="84" height="404" rx="42"/>
+  </g>
+</svg>

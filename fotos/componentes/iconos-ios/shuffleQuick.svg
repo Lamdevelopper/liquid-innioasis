@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- dos flechas que se cruzan; la de atrás, translúcida -->
+  <g data-capa="fondo"><rect x="0" y="0" width="1024" height="1024"/></g>
+  <g data-capa="2" opacity="0.6">
+    <path d="M226 676 C420 676 456 348 640 348" fill="none" stroke="#fff" stroke-width="80"/>
+    <path d="M620 250 Q620 226 642 238 L790 330 Q810 348 790 366 L642 458 Q620 470 620 446 Z"/>
+  </g>
+  <g data-capa="1" opacity="1">
+    <path d="M226 348 C420 348 456 676 640 676" fill="none" stroke="#fff" stroke-width="80"/>
+    <path d="M620 578 Q620 554 642 566 L790 658 Q810 676 790 694 L642 786 Q620 798 620 774 Z"/>
+  </g>
+</svg>

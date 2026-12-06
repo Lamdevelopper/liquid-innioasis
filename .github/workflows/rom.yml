@@ -1,0 +1,126 @@
+# Publica Liquid Y1 para el Actualizador (Updater CE).
+#
+# Al subir una etiqueta v* (o a mano desde Actions), compila el APK de release y lo
+# mete en dos bases:
+#   rom.zip                   -> software original 3.1.2 (y1-community/y1-stock-rom), Y1 tipo A
+#   rom_better-y.zip          -> Better-Y, Y1 tipo A
+#   rom_better-y_type_b.zip   -> Better-Y, Y1 tipo B
+#   LiquidY1.apk              -> la app sola, para instalar con adb
+# Los ROM de Better-Y solo se adjuntan a la release si la variable del repositorio
+# LIQUID_PUBLICAR_BETTERY vale 'true' (cuando Leska1337 dé permiso); si no, quedan
+# como artefacto de la ejecución, para probarlos.
+# El Actualizador lee las releases de este repositorio una vez que el catálogo
+# comunitario (slidia_manifest.xml) tiene las entradas de firmware/rom/catalogo.xml.
+name: ROM para el Actualizador
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      native_tag:
+        description: 'Etiqueta del software original (y1-community/y1-stock-rom)'
+        default: '3.1.2'
+      bettery_tag:
+        description: 'Etiqueta de Better-Y (Leska1337/better-Y)'
+        default: 'v1.2.1'
+
+permissions:
+  contents: write
+
+env:
+  NATIVE_REPO: y1-community/y1-stock-rom
+  NATIVE_TAG: ${{ inputs.native_tag || '3.1.2' }}
+  BETTERY_REPO: Leska1337/better-Y
+  BETTERY_TAG: ${{ inputs.bettery_tag || 'v1.2.1' }}
+  PUBLICAR_BETTERY: ${{ vars.LIQUID_PUBLICAR_BETTERY == 'true' }}
+
+jobs:
+  rom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Herramientas
+        run: sudo apt-get update && sudo apt-get install -y e2fsprogs android-sdk-libsparse-utils zip unzip
+
+      - name: Clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.LIQUID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/liquid.jks"
+            echo "LIQUID_KEYSTORE=$RUNNER_TEMP/liquid.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin LIQUID_KEYSTORE_B64: el APK se firma con la clave de depuración"
+          fi
+
+      - name: APK de release
+        working-directory: firmware/android
+        env:
+          LIQUID_KEYSTORE_PASSWORD: ${{ secrets.LIQUID_KEYSTORE_PASSWORD }}
+          LIQUID_KEY_ALIAS: ${{ secrets.LIQUID_KEY_ALIAS }}
+          LIQUID_KEY_PASSWORD: ${{ secrets.LIQUID_KEY_PASSWORD }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/prueba"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/LiquidY1.apk"
+
+      - name: ROM base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/native" "$RUNNER_TEMP/bettery"
+          gh release download "$NATIVE_TAG" --repo "$NATIVE_REPO" --pattern rom.zip --dir "$RUNNER_TEMP/native"
+          gh release download "$BETTERY_TAG" --repo "$BETTERY_REPO" --pattern rom.zip --pattern rom_type_b.zip --dir "$RUNNER_TEMP/bettery"
+          ls -la "$RUNNER_TEMP/native" "$RUNNER_TEMP/bettery"
+
+      - name: Construir los ROM
+        run: |
+          chmod +x firmware/rom/construir_rom.sh
+          apk="$RUNNER_TEMP/out/LiquidY1.apk"
+          # Software original: solo tipo A (no hay 3.1.2 para tipo B).
+          firmware/rom/construir_rom.sh "$RUNNER_TEMP/native/rom.zip" "$apk" "$RUNNER_TEMP/out/rom.zip"
+          # Better-Y: a la release solo con permiso; si no, al artefacto de prueba.
+          dest="$RUNNER_TEMP/prueba"
+          [ "$PUBLICAR_BETTERY" = "true" ] && dest="$RUNNER_TEMP/out"
+          firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom.zip" "$apk" "$dest/rom_better-y.zip"
+          if [ -f "$RUNNER_TEMP/bettery/rom_type_b.zip" ]; then
+            firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom_type_b.zip" "$apk" "$dest/rom_better-y_type_b.zip"
+          fi
+          cp firmware/rom/updater.png "$RUNNER_TEMP/out/"
+          for d in "$RUNNER_TEMP/out" "$RUNNER_TEMP/prueba"; do
+            (cd "$d" && for f in *; do [ -f "$f" ] && sha256sum "$f" > "$f.sha256"; done) || true
+          done
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ runner.temp }}/out/*
+          body: |
+            Liquid Y1 ${{ github.ref_name }}.
+
+            **Install:** open Updater CE, choose Liquid Y1 and install. This is a clean install:
+            it erases the Y1's settings and apps, not the music on the card. On first boot the Y1 starts with a short walkthrough.
+
+            - `rom.zip`: Y1 type A, on Original Software ${{ env.NATIVE_TAG }}
+            - `rom_better-y.zip` / `rom_better-y_type_b.zip`: Y1 type A / type B, on Better-Y ${{ env.BETTERY_TAG }} (when included)
+            - `LiquidY1.apk`: the app alone, for adb installs
+
+      - name: Artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-y1-rom
+          path: |
+            ${{ runner.temp }}/out/
+            ${{ runner.temp }}/prueba/

@@ -1,0 +1,84 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Los recursos salen de la misma fuente que el tema: fondos y tipografía del repositorio.
+def repo = rootProject.projectDir.parentFile.parentFile
+def generatedAssets = layout.buildDirectory.dir('generated/liquidAssets')
+
+tasks.register('copyLiquidAssets', Copy) {
+    from(new File(repo, 'fotos/fondos')) {
+        include '*/escritorio.png'
+        // 01-prisma/escritorio.png -> fondos/prisma.png
+        eachFile { f -> f.path = 'fondos/' + f.file.parentFile.name.replaceFirst(/^\d+-/, '') + '.png' }
+    }
+    // Fondos generados con IA, que sí se publican: fotos/fondos-ia/nacar.png -> fondos/nacar.png
+    from(new File(repo, 'fotos/fondos-ia')) {
+        include '*.png'
+        into 'fondos'
+    }
+    from(new File(repo, 'fotos/componentes/tipografia')) {
+        include 'InterLG-Medium.ttf', 'Inter-SemiBold.ttf'
+        into 'fuentes'
+    }
+    // Baldosas de app (plan 017): fotos/componentes/iconos-ios/exportar_firmware.py.
+    from(new File(repo, 'fotos/componentes/iconos-ios/salida')) {
+        include '**/*.png'
+        into 'baldosas'
+    }
+    includeEmptyDirs = false
+    into generatedAssets
+}
+
+android {
+    namespace 'app.liquidy1'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.liquidy1'
+        // El Y1 lleva Android 4.2.2. targetSdk 28 deja instalarlo también en
+        // emuladores modernos sin almacenamiento con ámbito.
+        minSdk 17
+        targetSdk 28
+        versionCode 1
+        versionName '0.1.0-fase1'
+    }
+
+    sourceSets {
+        main.assets.srcDirs += generatedAssets
+    }
+
+    // Firma de las versiones publicadas (rom.zip del Actualizador): el almacén de claves
+    // llega por variables de entorno (secretos de GitHub Actions). Sin ellas, la release
+    // se firma con la clave de depuración, que vale para probar pero no para publicar.
+    signingConfigs {
+        if (System.getenv('LIQUID_KEYSTORE')) {
+            publicada {
+                storeFile file(System.getenv('LIQUID_KEYSTORE'))
+                storePassword System.getenv('LIQUID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('LIQUID_KEY_ALIAS')
+                keyPassword System.getenv('LIQUID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('LIQUID_KEYSTORE') ? signingConfigs.publicada : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        // targetSdk 28 es a propósito (ver arriba).
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+tasks.named('preBuild') { dependsOn 'copyLiquidAssets' }

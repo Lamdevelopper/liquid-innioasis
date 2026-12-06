@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- teclado de nueve teclas con acento -->
+  <g data-capa="fondo"><rect x="0" y="0" width="1024" height="1024"/></g>
+  <g data-capa="1" opacity="0.9">
+    <rect x="212" y="212" width="160" height="160" rx="48"/>
+    <rect x="432" y="212" width="160" height="160" rx="48"/>
+    <rect x="652" y="212" width="160" height="160" rx="48"/>
+    <rect x="212" y="432" width="160" height="160" rx="48"/>
+    <rect x="432" y="432" width="160" height="160" rx="48"/>
+    <rect x="652" y="432" width="160" height="160" rx="48"/>
+    <rect x="212" y="652" width="160" height="160" rx="48"/>
+    <rect x="432" y="652" width="160" height="160" rx="48"/>
+  </g>
+  <g data-capa="2" opacity="1" data-color="orange">
+    <rect x="652" y="652" width="160" height="160" rx="48"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+# Build de Android
+firmware/android/.gradle/
+firmware/android/build/
+firmware/android/app/build/
+firmware/android/local.properties
+*.iml
+.idea/
+
+# Fondos propios que no se publican (el build los incluye si existen)
+/fotos/fondos/
+
+# Perfiles de sonido propios
+firmware/android/app/src/main/java/app/liquidy1/audio/PerfilesPersonales.java
+
+__pycache__/
+.DS_Store

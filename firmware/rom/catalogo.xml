@@ -1,0 +1,34 @@
+<!--
+  Entradas para el catálogo comunitario del Actualizador (Updater CE):
+  https://github.com/y1-community/innioasis-updater/blob/main/slidia_manifest.xml
+
+  Se proponen con un pull request a ese repositorio, junto a las demás entradas
+  «Custom Firmware» del Y1. Las dos leen la misma release de Lamdevelopper/liquid-innioasis
+  (la publica .github/workflows/rom.yml al subir una etiqueta v*), cada una con
+  sus archivos (package_name_*).
+
+  1. Liquid Y1: sobre el software original 3.1.2. Solo Y1 tipo A, porque no hay
+     3.1.2 para tipo B. Se puede proponer ya.
+  2. Liquid Y1 (Better-Y): tipo A y tipo B, con Rockbox. Proponla solo cuando
+     Leska1337 dé permiso y la variable LIQUID_PUBLICAR_BETTERY esté en 'true',
+     que es lo que adjunta sus ROM a la release.
+
+  do_not_keep_data: instalación limpia; el Actualizador borra ajustes y apps.
+  post_install: la página de primeros pasos (docs/instalar en GitHub Pages).
+-->
+
+<package name="Liquid Y1" brand="Innioasis" repo="Lamdevelopper/liquid-innioasis" device="Y1"
+         url="https://github.com/Lamdevelopper/liquid-innioasis" type="img" handler="Custom Firmware"
+         package_name_y1="rom.zip"
+         derivative="y1-community/y1-stock-rom" do_not_keep_data="true"
+         icon="https://github.com/Lamdevelopper/liquid-innioasis/raw/main/firmware/rom/updater.png"
+         post_install="https://lamdevelopper.github.io/liquid-innioasis/instalar/"
+         description="Liquid Glass launcher for the Y1: Apple-style navigation, a Control Center and a calibrated audio engine, on top of Original Software 3.1.2. Clean install with a first-boot walkthrough. Type A players." />
+
+<package name="Liquid Y1 (Better-Y)" brand="Innioasis" repo="Lamdevelopper/liquid-innioasis" device="Y1"
+         url="https://github.com/Lamdevelopper/liquid-innioasis" type="img" handler="Custom Firmware"
+         package_name_y1="rom_better-y.zip" package_name_y1_type_b="rom_better-y_type_b.zip"
+         derivative="Leska1337/better-Y" do_not_keep_data="true"
+         icon="https://github.com/Lamdevelopper/liquid-innioasis/raw/main/firmware/rom/updater.png"
+         post_install="https://lamdevelopper.github.io/liquid-innioasis/instalar/"
+         description="Liquid Y1 on top of Better-Y, with Rockbox installed. Clean install with a first-boot walkthrough. Type A and type B players." />

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- colinas y sol -->
+  <g data-capa="fondo"><rect x="0" y="0" width="1024" height="1024"/></g>
+  <g data-capa="2" opacity="0.6">
+    <path d="M420 800 Q620 380 812 640 L812 800 Z"/>
+  </g>
+  <g data-capa="1" opacity="1">
+    <path d="M212 800 L212 660 Q400 420 660 800 Z"/>
+    <circle cx="420" cy="330" r="96"/>
+  </g>
+</svg>

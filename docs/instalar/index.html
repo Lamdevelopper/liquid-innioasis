@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Y1 · First start</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f2f2f7; --card: #fff; --ink: #1c1c1e; --ink2: #6e6e73; --line: #d1d1d6; --accent: #0a84ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --card: #1c1c1e; --ink: #f5f5f7; --ink2: #98989d; --line: #38383a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.47 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 20px 64px; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  header img { width: 64px; height: 64px; border-radius: 15px; }
+  h1 { font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
+  .lead { color: var(--ink2); margin: 8px 0 28px; }
+  .lang { position: fixed; top: 16px; right: 16px; display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .lang button { border: 0; background: none; color: var(--ink2); font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  ol { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  li { counter-increment: step; background: var(--card); border-radius: 16px; padding: 18px 20px 18px 64px; margin-bottom: 12px; position: relative; }
+  li::before { content: counter(step); position: absolute; left: 20px; top: 18px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+  li b { display: block; margin-bottom: 2px; }
+  li span { color: var(--ink2); }
+  kbd { font: inherit; font-weight: 600; }
+  h2 { font-size: 20px; margin: 36px 0 10px; }
+  p { margin: 0 0 12px; }
+  .note { color: var(--ink2); font-size: 15px; }
+  a { color: var(--accent); }
+  [data-es] { display: none; }
+  html[lang="es"] [data-en] { display: none; }
+  html[lang="es"] [data-es] { display: revert; }
+</style>
+</head>
+<body>
+<div class="lang" role="group" aria-label="Language">
+  <button type="button" data-set="en" aria-pressed="true">English</button>
+  <button type="button" data-set="es" aria-pressed="false">Español</button>
+</div>
+<main>
+  <header>
+    <img src="icono.png" alt="">
+    <h1>Liquid Y1</h1>
+  </header>
+  <p class="lead" data-en>Installed. Here is what happens next.</p>
+  <p class="lead" data-es>Instalado. Esto es lo que sigue.</p>
+
+  <ol>
+    <li>
+      <b data-en>Unplug the Y1 and turn it on</b><b data-es>Desconecta el Y1 y enciéndelo</b>
+      <span data-en>The first start takes two or three minutes while Android prepares the apps. The screen may stay on the logo for a while.</span>
+      <span data-es>El primer arranque tarda dos o tres minutos mientras Android prepara las apps. La pantalla puede quedarse un rato en el logo.</span>
+    </li>
+    <li>
+      <b data-en>Follow the walkthrough</b><b data-es>Sigue el recorrido</b>
+      <span data-en>Pick a language with the wheel, then press the center button to go through five short pages. You can see it again in Settings → System → Show walkthrough.</span>
+      <span data-es>Elige el idioma con la rueda y pulsa el centro para pasar cinco páginas cortas. Puedes verlo otra vez en Ajustes → Sistema → Ver el recorrido.</span>
+    </li>
+    <li>
+      <b data-en>Add your music</b><b data-es>Añade tu música</b>
+      <span data-en>Connect the Y1 to your computer and copy music to the card, in folders or however you like. Liquid reads the library on its own; the first scan of a large card can take a few minutes.</span>
+      <span data-es>Conecta el Y1 al ordenador y copia la música a la tarjeta, en carpetas o como quieras. Liquid lee la biblioteca solo; la primera lectura de una tarjeta grande puede tardar unos minutos.</span>
+    </li>
+  </ol>
+
+  <h2 data-en>The controls</h2><h2 data-es>Los controles</h2>
+  <p data-en><kbd>Wheel</kbd> moves through lists, and changes the volume in Now Playing. <kbd>Center</kbd> selects; hold it for a screen's options. <kbd>↩</kbd> goes back. On the first row of Home, turn the wheel up three clicks to open the Control Center.</p>
+  <p data-es><kbd>Rueda</kbd>: recorre las listas y, en Now Playing, cambia el volumen. <kbd>Centro</kbd>: elige; mantenlo para ver las opciones de la pantalla. <kbd>↩</kbd>: vuelve atrás. En la primera fila de Home, gira tres muescas hacia arriba para abrir el Centro de control.</p>
+
+  <h2 data-en>Going back</h2><h2 data-es>Volver atrás</h2>
+  <p data-en>Hold <kbd>↩</kbd> for five seconds to switch to the original software (Original Software or Better-Y, depending on the version you installed), and hold it again to return to Liquid. To remove Liquid completely, install Original Software or Better-Y from the Updater.</p>
+  <p data-es>Mantén <kbd>↩</kbd> cinco segundos para pasar al software original (el de Innioasis o Better-Y, según la versión que instalaste), y otros cinco para volver a Liquid. Para quitar Liquid del todo, instala el software original o Better-Y desde el Actualizador.</p>
+
+  <p class="note" data-en>Problems or ideas: <a href="https://github.com/Lamdevelopper/liquid-innioasis/issues">open an issue</a>.</p>
+  <p class="note" data-es>Problemas o ideas: <a href="https://github.com/Lamdevelopper/liquid-innioasis/issues">abre un issue</a>.</p>
+</main>
+<script>
+  const set = (l) => {
+    document.documentElement.lang = l;
+    document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === l)));
+  };
+  document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => set(b.dataset.set)));
+  set(new URLSearchParams(location.search).get('lang') === 'es' ? 'es' : 'en');
+</script>
+</body>
+</html>
