@@ -95,7 +95,7 @@ El APK queda en `firmware/android/app/build/outputs/apk/debug/`. Los fondos sale
 ## Cómo funciona
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Android 4.2"] --> I{"Inicio"}
     I -->|por defecto| L["LiquidActivity<br/>dibuja cada pantalla"]
     I -->|"↩ mantenido 5 s"| S["Software original<br/>Better-Y · Rockbox"]

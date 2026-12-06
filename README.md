@@ -95,7 +95,7 @@ The APK ends up in `firmware/android/app/build/outputs/apk/debug/`. Wallpapers c
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Android 4.2"] --> I{"Inicio"}
     I -->|by default| L["LiquidActivity<br/>draws every screen"]
     I -->|"↩ held 5 s"| S["Original software<br/>Better-Y · Rockbox"]
