@@ -34,6 +34,24 @@ Las capturas siguen el tema de tu GitHub. Abre una sección para ver todas las p
 
 </details>
 
+## Instalación rápida
+
+Necesitas un Y1 con el software original o Better-Y, un cable USB y [adb](https://developer.android.com/tools/releases/platform-tools) en el ordenador. La instalación desde Updater CE está en camino (ver la lista de pendientes más abajo).
+
+1. Consigue `LiquidY1.apk`. La primera versión aún no está publicada, así que por ahora compílalo (ver [Compilar](#compilar)).
+2. Conecta el Y1 e instálalo:
+   ```sh
+   adb install -r LiquidY1.apk
+   ```
+3. Ponlo como pantalla de inicio:
+   ```sh
+   adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME
+   ```
+   En el selector, elige **Liquid Y1** y luego **Siempre**.
+4. Sigue el recorrido en el Y1 y copia tu música a la tarjeta.
+
+Para volver al software original cuando quieras, mantén ↩ cinco segundos.
+
 ## Qué hace
 
 - Home tiene siete filas que nunca cambian de sitio, así que se usa sin mirar. A la derecha se ve una vista previa de la fila elegida.
@@ -75,19 +93,6 @@ Gestos y pantallas:
 
 El vidrio y el texto se adaptan solos a cada imagen. Para quitar un fondo, borra su archivo.
 
-## Instalar
-
-Liquid Y1 aparecerá en [Updater CE](https://github.com/y1-community/updater-ce-neo) como instalación limpia. Todavía no está en la lista.
-
-Mientras tanto, instala el APK con adb en un Y1 con el software original o Better-Y:
-
-```sh
-adb install -r LiquidY1.apk
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME
-```
-
-En el selector, elige **Liquid Y1** y luego **Siempre**.
-
 ## Compilar
 
 Hace falta JDK 17 y el SDK de Android.
@@ -117,6 +122,21 @@ flowchart TD
 - LiquidActivity dibuja cada pantalla a mano, a 480 × 360.
 - KeyRouter lee los botones por su código físico, porque cada launcher carga un mapa de teclas distinto.
 - Atajo te devuelve a Liquid cuando una pantalla de serie (la radio, por ejemplo) te deja en el launcher original.
+
+## Pendientes, con la comunidad
+
+Cualquier ayuda es bienvenida. Abre un issue para contar qué estás probando.
+
+- [x] Launcher, Centro de control, Now Playing y motor de audio probados en un Y1 con Better-Y
+- [x] Construcción del `rom.zip` para Updater CE (GitHub Actions), sobre el software original 3.1.2 y sobre Better-Y
+- [ ] Flashear un `rom.zip` y confirmar que el Y1 arranca directo en Liquid, sin selector de inicio
+- [ ] Probar sobre el software original 3.1.2: pantallas de serie (radio, fotos, vídeos, calendario), root para la vuelta con ↩ 5 s, Rockbox
+- [ ] Probar en un Y1 tipo B
+- [ ] Permiso de Leska1337 para publicar el ROM basado en Better-Y
+- [ ] Primera versión firmada (etiqueta `v*`) y la página de primeros pasos en GitHub Pages
+- [ ] Aparecer en Updater CE: un pull request al [catálogo comunitario](https://github.com/y1-community/innioasis-updater/blob/main/slidia_manifest.xml) (entradas en [`firmware/rom/catalogo.xml`](firmware/rom/catalogo.xml))
+- [ ] Códigos de botones y tacto de la rueda en más unidades del Y1
+- [ ] Más idiomas además de inglés y español (los textos están en `ui/L.java`)
 
 ## Créditos
 
