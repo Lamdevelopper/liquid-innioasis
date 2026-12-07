@@ -57,6 +57,7 @@ If the install fails:
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` or `INCONSISTENT_CERTIFICATES`: the Liquid you already have is signed with another key (for example, a release and one you built). Uninstall it first with `adb uninstall app.liquidy1`; you lose its settings, not your music.
 - After updating with `adb install -r`, Android 4.2 forgets the «Always» home choice: repeat step 3. (Not an issue with Updater CE installs: Liquid lives in `/system/app`.)
 - `INSTALL_FAILED_VERSION_DOWNGRADE`: you already have a newer version. Install the latest release.
+- A video with an emoji in its name can't be opened by the Y1 (Android 4.2 can't read those characters). Rename them with `python herramientas/limpiar_emojis.py E:\Videos --aplicar` (the card's path); without `--aplicar` it only shows what would change.
 - The Y1 doesn't show up in `adb devices`: turn on USB debugging in the Y1's Android settings and try another cable (many only charge).
 
 ## What it does
