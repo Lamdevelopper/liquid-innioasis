@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Y1 · Simulador</title>
+</head>
+<body>
+<main class="stage">
+  <section class="device" aria-label="Innioasis Y1 simulado">
+    <div class="bezel">
+      <div id="screen" class="screen" tabindex="0" aria-live="polite"></div>
+    </div>
+    <div class="wheel" id="wheel" aria-label="Rueda de clic">
+      <button class="wheel-btn top" data-btn="back" aria-label="Volver; mantener: Home">↩︎<span>⊞</span></button>
+      <button class="wheel-btn left" data-btn="prev" aria-label="Anterior">⏮︎</button>
+      <button class="wheel-btn right" data-btn="next" aria-label="Siguiente">⏭︎</button>
+      <button class="wheel-btn bottom" data-btn="play" aria-label="Play o pausa; mantener: ir y volver de lo que suena">⏯︎<span>■</span></button>
+      <button class="wheel-center" data-btn="center" aria-label="Centro; mantener: acciones"></button>
+    </div>
+  </section>
+
+  <aside class="help">
+    <h1>Liquid Y1</h1>
+    <p class="lede">Simulador del firmware a 480 × 360, 1:1. La lógica es la misma que irá al Y1.</p>
+    <table>
+      <tr><th>Rueda</th><td>Arrastra en el anillo, rueda del ratón o ↑ ↓</td></tr>
+      <tr><th>Centro</th><td>Enter · mantener: acciones ⋯</td></tr>
+      <tr><th>↩ / ⊞</th><td>Esc o Retroceso · mantener: Home</td></tr>
+      <tr><th>⏮ ⏭</th><td>← → · en listas saltan de letra</td></tr>
+      <tr><th>⏯ / ■</th><td>Espacio · mantener: <b>ir a lo que suena y volver</b></td></tr>
+    </table>
+    <p>El Centro de control baja con tres muescas hacia arriba en la primera fila de Home.</p>
+    <p class="small">Mantener = 400 ms. Biblioteca, carátulas y letras son de demostración.</p>
+  </aside>
+</main>
+<script>
+  /* En desarrollo: pide siempre la última versión de cada archivo. */
+  (function () {
+    var v = Date.now();
+    var css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "estilos.css?v=" + v;
+    document.head.appendChild(css);
+    ["biblioteca.js", "app.js"].forEach(function (f) {
+      var s = document.createElement("script");
+      s.src = f + "?v=" + v; s.async = false;
+      document.body.appendChild(s);
+    });
+  })();
+</script>
+</body>
+</html>
