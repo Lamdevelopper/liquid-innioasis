@@ -28,6 +28,8 @@ import java.io.FileInputStream;
 
 import app.liquidy1.Prefs;
 import app.liquidy1.input.KeyRouter;
+import app.liquidy1.ui.Icons;
+import app.liquidy1.ui.Look;
 
 /**
  * Reproductor de vídeo de Liquid Y1. Corre en su propio proceso («:video»):
@@ -427,6 +429,15 @@ public final class VideoActivity extends Activity implements SurfaceHolder.Callb
 
     @Override public void finish() {
         save();
+        // Si no hay nada de Liquid debajo (se abrió desde fuera), se vuelve a Liquid y no al
+        // launcher de inicio que tenga el sistema. · If there is nothing of Liquid underneath
+        // (opened from outside), go back to Liquid instead of whatever home the system has.
+        if (isTaskRoot()) {
+            try {
+                startActivity(new android.content.Intent(this, app.liquidy1.LiquidActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) {}
+        }
         super.finish();
     }
 
@@ -435,134 +446,178 @@ public final class VideoActivity extends Activity implements SurfaceHolder.Callb
     }
 
     // --- Capa de controles · Controls layer -------------------------------------------------------
-    /** Título arriba, tiempo y barra abajo; se oculta a los 3 s mientras reproduce. · Title on top, time and bar below; hides after 3 s while playing. */
+    /**
+     * Controles con el vidrio del launcher (Look): cápsula con el título arriba, panel flotante
+     * abajo con ⏯, la barra y los tiempos, y la cápsula de volumen a la derecha. El vídeo va en
+     * otra capa (SurfaceView) y no se puede muestrear, así que el vidrio es el ahumado oscuro del
+     * launcher, que se lee sobre cualquier imagen. Entra en 150 ms y se va en 250 ms a los 3 s
+     * de reproducción; en pausa se queda. Con «Menos movimiento», sin fundidos.
+     *
+     * Controls with the launcher's glass (Look): a capsule with the title on top, a floating
+     * panel below with ⏯, the bar and times, and the volume capsule on the right. The video is on
+     * another layer (SurfaceView) and cannot be sampled, so the glass is the launcher's dark
+     * smoked one, readable over any image. It comes in over 150 ms and leaves over 250 ms after
+     * 3 s of playback; while paused it stays. With «Menos movimiento», no fades.
+     */
     private final class Hud extends View {
         String title = "", error;
         boolean loading;
-        long shownAt, volumeAt;
+        long shownAt, volumeAt, fadeInAt;
         int scrubTo = -1;
 
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private static final int M = 12;                              // margen · margin
+        private static final int BAR_H = 72, BAR_R = 26;
+        private static final int TOP_H = 34;
+        private static final int VOL_W = 34, VOL_H = 168;
+        private static final long FADE_IN = 150, FADE_OUT = 250;
+
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint shade = new Paint();
+        private final Paint dim = new Paint();
         private final RectF r = new RectF();
-        private final Path glyph = new Path();
-        private LinearGradient top, bottom;
+        private final android.text.TextPaint tp = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
 
         Hud(Context c) {
             super(c);
-            Typeface tf = Typeface.DEFAULT;
-            try { tf = Typeface.createFromAsset(c.getAssets(), "fuentes/InterLG-Medium.ttf"); } catch (RuntimeException ignored) {}
-            text.setTypeface(tf);
-            text.setColor(Color.WHITE);
+            // Solo las fuentes: Look.init cargaría también el fondo, que aquí sobra. · Fonts only: Look.init would also load the wallpaper, not needed here.
+            try {
+                Look.medium = Typeface.createFromAsset(c.getAssets(), "fuentes/InterLG-Medium.ttf");
+                Look.semibold = Typeface.createFromAsset(c.getAssets(), "fuentes/Inter-SemiBold.ttf");
+            } catch (RuntimeException ignored) {}
+            Look.iconPaint.setStrokeCap(Paint.Cap.ROUND);
+            Look.iconPaint.setStrokeJoin(Paint.Join.ROUND);
         }
 
         void show() {
-            shownAt = SystemClock.uptimeMillis();
+            long now = SystemClock.uptimeMillis();
+            if (!visibleAt(now - 1)) fadeInAt = now;
+            shownAt = now;
             invalidate();
         }
 
-        private boolean visible(long now) {
-            return error != null || loading || !playing() || scrubTo >= 0 || now - shownAt < HUD_MS;
+        private boolean pinned() { return error != null || loading || !playing() || scrubTo >= 0; }
+
+        private boolean visibleAt(long now) { return pinned() || now - shownAt < HUD_MS + FADE_OUT; }
+
+        /** Opacidad de los controles (0…1). · Controls opacity (0…1). */
+        private float alpha(long now) {
+            if (pinned()) return Prefs.reduced() ? 1f : Math.min(1f, (now - fadeInAt) / (float) FADE_IN);
+            long left = HUD_MS + FADE_OUT - (now - shownAt);
+            if (left <= 0) return 0f;
+            float out = Prefs.reduced() ? (left > FADE_OUT ? 1f : 0f) : Math.min(1f, left / (float) FADE_OUT);
+            float in = Prefs.reduced() ? 1f : Math.min(1f, (now - fadeInAt) / (float) FADE_IN);
+            return Math.min(in, out);
         }
 
-        @Override protected void onSizeChanged(int w, int hgt, int ow, int oh) {
-            top = new LinearGradient(0, 0, 0, 64, 0xB0000000, 0x00000000, Shader.TileMode.CLAMP);
-            bottom = new LinearGradient(0, hgt - 84, 0, hgt, 0x00000000, 0xC0000000, Shader.TileMode.CLAMP);
-            fit();
+        private android.text.TextPaint text(Typeface tf, float size, int color) {
+            tp.setTypeface(tf);
+            tp.setTextSize(size);
+            tp.setColor(color);
+            tp.setTextAlign(Paint.Align.LEFT);
+            return tp;
         }
+
+        private void drawText(Canvas c, String s, float x, float y, float maxW, boolean center) {
+            CharSequence t = android.text.TextUtils.ellipsize(s, tp, maxW, android.text.TextUtils.TruncateAt.END);
+            tp.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
+            c.drawText(t, 0, t.length(), x, y, tp);
+        }
+
+        @Override protected void onSizeChanged(int w, int hgt, int ow, int oh) { fit(); }
 
         @Override protected void onDraw(Canvas c) {
             int w = getWidth(), hgt = getHeight();
             long now = SystemClock.uptimeMillis();
+
+            // Aviso de error: panel centrado sobre el vídeo oscurecido. · Error notice: centered panel over the dimmed video.
             if (error != null) {
-                c.drawColor(0xE0000000);
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(20);
-                text.setColor(Color.WHITE);
-                c.drawText(error, w / 2f, hgt / 2f - 4, text);
-                text.setTextSize(14);
-                text.setColor(0x99FFFFFF);
-                c.drawText(title, w / 2f, hgt / 2f + 22, text);
+                c.drawColor(0x99000000);
+                int pw = 340, ph = 104;
+                float px = (w - pw) / 2f, py = (hgt - ph) / 2f;
+                Look.drawPanel(c, px, py, pw, ph, BAR_R, 0.62f, false);
+                Icons.draw(c, "info", w / 2f - 12, py + 14, 24, Look.CREAM);
+                text(Look.semibold, 17, Look.CREAM);
+                drawText(c, error, w / 2f, py + 64, pw - 32, true);
+                text(Look.medium, 13, Look.CREAM_2);
+                drawText(c, title, w / 2f, py + 86, pw - 32, true);
                 return;
             }
+
+            boolean vis = visibleAt(now);
+            if (!vis) return;
+            float a = alpha(now);
+            int save = a < 1f ? c.saveLayerAlpha(0, 0, w, hgt, Math.round(a * 255), Canvas.ALL_SAVE_FLAG) : -1;
+
+            // Arriba: cápsula con el título. · Top: capsule with the title.
+            text(Look.semibold, 15, Look.CREAM);
+            int tw = (int) Math.min(w - 2 * M, tp.measureText(title) + 36);
+            tw = Math.max(tw, 120);
+            Look.drawPanel(c, M, M, tw, TOP_H, TOP_H / 2, 0.55f, false);
+            drawText(c, title, M + 18, M + 22, tw - 36, false);
+
+            // Cargando: cápsula centrada. · Loading: centered capsule.
             if (loading) {
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(16);
-                text.setColor(0xCCFFFFFF);
-                c.drawText(t("Cargando…", "Loading…"), w / 2f, hgt / 2f + 6, text);
+                text(Look.medium, 14, Look.CREAM);
+                String l = t("Cargando…", "Loading…");
+                int lw = (int) tp.measureText(l) + 40;
+                Look.drawPanel(c, (w - lw) / 2f, hgt / 2f - 18, lw, 36, 18, 0.55f, false);
+                drawText(c, l, w / 2f, hgt / 2f + 5, lw, true);
             }
-            if (!visible(now)) return;
 
-            // Arriba: título. · Top: title.
-            shade.setShader(top);
-            c.drawRect(0, 0, w, 64, shade);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(17);
-            text.setColor(Color.WHITE);
-            String tt = title;
-            float max = w - 32;
-            if (text.measureText(tt) > max) {
-                while (tt.length() > 1 && text.measureText(tt + "…") > max) tt = tt.substring(0, tt.length() - 1);
-                tt = tt + "…";
-            }
-            c.drawText(tt, 16, 30, text);
+            // Abajo: panel flotante. · Bottom: floating panel.
+            float bx = M, by = hgt - M - BAR_H, bw = w - 2 * M;
+            Look.drawPanel(c, bx, by, (int) bw, BAR_H, BAR_R, 0.55f, false);
+            // ⏯ en su botón de vidrio. · ⏯ in its glass button.
+            float bs = 48, bcx = bx + 12, bcy = by + (BAR_H - bs) / 2f;
+            Look.drawCapsuleGlass(c, bcx, bcy, (int) bs, (int) bs, false);
+            boolean isPlaying = playing() && scrubTo < 0;
+            Icons.draw(c, isPlaying ? "pause" : "play", bcx + 12, bcy + 12, 24, Look.CREAM);
 
-            // Abajo: ⏯, tiempo, barra, restante. · Bottom: ⏯, time, bar, remaining.
-            shade.setShader(bottom);
-            c.drawRect(0, hgt - 84, w, hgt, shade);
             int pos = scrubTo >= 0 ? scrubTo : position();
-            float cy = hgt - 30;
-            fill.setColor(Color.WHITE);
-            drawGlyph(c, 28, cy, playing() && scrubTo < 0);
-            text.setTextSize(14);
-            text.setColor(0xE6FFFFFF);
-            String a = Videos.clock(pos), b = duration > 0 ? "−" + Videos.clock(duration - pos) : "";
-            c.drawText(a, 50, cy + 5, text);
-            text.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(b, w - 16, cy + 5, text);
-            float x0 = 50 + text.measureText("0:00:00") + 6, x1 = w - 16 - text.measureText("−0:00:00") - 6;
-            r.set(x0, cy - 2, x1, cy + 2);
-            fill.setColor(0x4DFFFFFF);
-            c.drawRoundRect(r, 2, 2, fill);
+            float x0 = bcx + bs + 16, x1 = bx + bw - 20, ty = by + 30;
+            // Barra: pista al 25 %, avance crema y perilla (más grande al arrastrar). · Bar: 25% track, cream progress and knob (bigger while scrubbing).
+            r.set(x0, ty - 2.5f, x1, ty + 2.5f);
+            fill.setColor(0x40FCF9F5);
+            c.drawRoundRect(r, 2.5f, 2.5f, fill);
             if (duration > 0) {
                 float k = Math.max(0f, Math.min(1f, pos / (float) duration));
-                r.set(x0, cy - 2, x0 + (x1 - x0) * k, cy + 2);
-                fill.setColor(Color.WHITE);
-                c.drawRoundRect(r, 2, 2, fill);
-                c.drawCircle(x0 + (x1 - x0) * k, cy, scrubTo >= 0 ? 7 : 5, fill);
+                float kx = x0 + (x1 - x0) * k;
+                r.set(x0, ty - 2.5f, kx, ty + 2.5f);
+                fill.setColor(Look.CREAM);
+                c.drawRoundRect(r, 2.5f, 2.5f, fill);
+                fill.setColor(0x33000000);
+                c.drawCircle(kx, ty + 1, scrubTo >= 0 ? 9 : 6, fill);
+                fill.setColor(Look.CREAM);
+                c.drawCircle(kx, ty, scrubTo >= 0 ? 8 : 5.5f, fill);
+            }
+            // Tiempos debajo: transcurrido y restante. · Times below: elapsed and remaining.
+            text(scrubTo >= 0 ? Look.semibold : Look.medium, 13, scrubTo >= 0 ? Look.CREAM : Look.CREAM_2);
+            c.drawText(Videos.clock(pos), x0, ty + 24, tp);
+            if (duration > 0) {
+                text(Look.medium, 13, Look.CREAM_2);
+                tp.setTextAlign(Paint.Align.RIGHT);
+                c.drawText("−" + Videos.clock(Math.max(0, duration - pos)), x1, ty + 24, tp);
             }
 
-            // Volumen, si acaba de cambiar. · Volume, if it just changed.
+            // Volumen: cápsula vertical a la derecha, si acaba de cambiar. · Volume: vertical capsule on the right, if it just changed.
             if (now - volumeAt < HUD_MS) {
                 int v = am.getStreamVolume(AudioManager.STREAM_MUSIC), vm = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                float vx = w - 24, vt = 80, vb = hgt - 100;
-                r.set(vx - 3, vt, vx + 3, vb);
-                fill.setColor(0x4DFFFFFF);
-                c.drawRoundRect(r, 3, 3, fill);
-                r.set(vx - 3, vb - (vb - vt) * v / vm, vx + 3, vb);
-                fill.setColor(Color.WHITE);
-                c.drawRoundRect(r, 3, 3, fill);
+                float vx = w - M - VOL_W, vy = M + TOP_H + 14;
+                Look.drawPanel(c, vx, vy, VOL_W, VOL_H, VOL_W / 2, 0.55f, false);
+                float inset = 5, top = vy + inset, bot = vy + VOL_H - inset - 30;
+                r.set(vx + inset + 7, top + 6, vx + VOL_W - inset - 7, bot);
+                fill.setColor(0x40FCF9F5);
+                c.drawRoundRect(r, 4, 4, fill);
+                r.top = bot - (bot - top - 6) * v / vm;
+                fill.setColor(Look.CREAM);
+                c.drawRoundRect(r, 4, 4, fill);
+                Icons.draw(c, "speaker", vx + (VOL_W - 18) / 2f, vy + VOL_H - 26, 18, Look.CREAM);
             }
 
-            // Se vuelve a dibujar mientras está a la vista (tiempo que avanza, ocultarse). · Redraws while visible (advancing time, hiding).
-            postInvalidateDelayed(playing() ? 500 : 1000);
-        }
-
-        private void drawGlyph(Canvas c, float cx, float cy, boolean isPlaying) {
-            if (isPlaying) {
-                r.set(cx - 7, cy - 9, cx - 2, cy + 9);
-                c.drawRoundRect(r, 1.5f, 1.5f, fill);
-                r.set(cx + 2, cy - 9, cx + 7, cy + 9);
-                c.drawRoundRect(r, 1.5f, 1.5f, fill);
-            } else {
-                glyph.reset();
-                glyph.moveTo(cx - 6, cy - 9);
-                glyph.lineTo(cx + 9, cy);
-                glyph.lineTo(cx - 6, cy + 9);
-                glyph.close();
-                c.drawPath(glyph, fill);
-            }
+            if (save >= 0) c.restoreToCount(save);
+            // Animando o con el tiempo corriendo: siguiente cuadro; quieto, cada segundo. · Animating or with time running: next frame; still, every second.
+            boolean fading = a > 0f && a < 1f;
+            if (fading || (!pinned() && now - shownAt >= HUD_MS)) postInvalidateOnAnimation();
+            else postInvalidateDelayed(playing() ? 250 : 1000);
         }
     }
 }

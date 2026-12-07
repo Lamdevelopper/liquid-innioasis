@@ -55,6 +55,7 @@ Para volver al software original cuando quieras, mantén ↩ cinco segundos.
 Si la instalación falla:
 
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` o `INCONSISTENT_CERTIFICATES`: el Liquid que ya tienes está firmado con otra clave (por ejemplo, el de una release y uno compilado por ti). Desinstálalo primero con `adb uninstall app.liquidy1`; se pierden sus ajustes, no la música.
+- Después de actualizar con `adb install -r`, Android 4.2 olvida la elección «Siempre» de pantalla de inicio: repite el paso 3. (Instalado con el Actualizador no pasa: Liquid va en `/system/app`.)
 - `INSTALL_FAILED_VERSION_DOWNGRADE`: ya tienes una versión más nueva. Instala la última release.
 - El Y1 no aparece en `adb devices`: activa la depuración USB en los ajustes de Android del Y1 y prueba otro cable (muchos solo cargan).
 
