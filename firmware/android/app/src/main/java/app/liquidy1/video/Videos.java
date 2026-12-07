@@ -14,6 +14,8 @@ import java.util.Locale;
 import app.liquidy1.LiquidActivity;
 import app.liquidy1.library.Library;
 import app.liquidy1.screens.ListScreen;
+import app.liquidy1.ui.Icons;
+import app.liquidy1.ui.Look;
 
 /**
  * Los vídeos de la tarjeta para el reproductor propio (VideoActivity). Busca en
@@ -36,6 +38,8 @@ public final class Videos {
     private static final int END_MS = 8000;
 
     private static List<File> cache;
+    /** Archivos que Android 4.2 no puede abrir por su nombre (emoji). · Files Android 4.2 can't open by name (emoji). */
+    private static int unreadable;
 
     public static boolean isVideo(String name) {
         String n = name.toLowerCase(Locale.ROOT);
@@ -62,6 +66,7 @@ public final class Videos {
     }
 
     private static List<File> scan() {
+        unreadable = 0;
         List<File> out = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();
         List<File> roots = new ArrayList<>(Library.roots());
@@ -85,6 +90,14 @@ public final class Videos {
         if (files == null) return;
         for (File f : files) {
             if (f.getName().startsWith(".")) continue;
+            // Un emoji en el nombre llega deformado (Dalvik no decodifica UTF-8 de 4 bytes) y el
+            // archivo «no existe» para Java: se cuenta y no se lista. · An emoji in the name arrives
+            // mangled (Dalvik can't decode 4-byte UTF-8) and the file «doesn't exist» for Java:
+            // it is counted, not listed.
+            if (!f.exists()) {
+                if (isVideo(f.getName()) || f.getName().indexOf('�') >= 0) unreadable++;
+                continue;
+            }
             if (f.isDirectory()) {
                 if (depth < MAX_DEPTH) walk(f, out, seen, depth + 1);
             } else if (isVideo(f.getName()) && f.length() > 0) {
@@ -147,6 +160,7 @@ public final class Videos {
             if (f.getAbsolutePath().equals(last) && position(app, last) > 0) {
                 it.add(new ListScreen.Item("Seguir: " + title(f.getPath())).icon("play")
                         .value(() -> clock(position(app, f.getAbsolutePath())))
+                        .preview((c, ls, item) -> drawPreview(c, ls, app, f))
                         .onSelect(() -> play(app, f)));
                 break;
             }
@@ -159,11 +173,55 @@ public final class Videos {
                         int d = duration(app, f.getAbsolutePath());
                         return d > 0 ? clock(d) : "";
                     })
+                    .preview((c, ls, item) -> drawPreview(c, ls, app, f))
                     .onSelect(() -> play(app, f)));
+        }
+        if (unreadable > 0) {
+            it.add(new ListScreen.Item(unreadable == 1 ? "1 vídeo con emoji en el nombre: renómbralo"
+                    : unreadable + " vídeos con emoji en el nombre: renómbralos").icon("info"));
         }
         ListScreen s = new ListScreen(app, "Vídeos", it);
         s.empty = "Copia MP4 a la carpeta Videos/";
         return s;
+    }
+
+    private static final android.graphics.RectF rr = new android.graphics.RectF();
+
+    /**
+     * Vista previa a la derecha de la lista: la miniatura grande (16:9) con la barra de lo
+     * visto, el título y la duración o el punto donde sigue. · Preview to the right of the list:
+     * the big thumbnail (16:9) with the watched bar, the title and the duration or resume point.
+     */
+    private static void drawPreview(android.graphics.Canvas c, ListScreen ls, LiquidActivity app, File f) {
+        String path = f.getAbsolutePath();
+        float x = 348 - VideoThumbs.W / 2f, y = 78;
+        android.graphics.Bitmap b = VideoThumbs.get(app, path, ls);
+        // Sombra suave bajo la miniatura, como las carátulas. · Soft shadow under the thumbnail, like covers.
+        Look.drawPanel(c, x, y, VideoThumbs.W, VideoThumbs.H, VideoThumbs.R, 0.45f, false);
+        if (b != null) {
+            c.drawBitmap(b, x, y, Look.bmp);
+        } else {
+            float ic = 40;
+            Icons.draw(c, VideoThumbs.hasFailed(path) ? "video" : "play",
+                    x + (VideoThumbs.W - ic) / 2f, y + (VideoThumbs.H - ic) / 2f, ic, 0x99FCF9F5);
+        }
+        int pos = position(app, path), dur = duration(app, path);
+        android.graphics.Paint p = Look.fill;
+        if (pos > 0 && dur > 0) {
+            float bx0 = x + 12, bx1 = x + VideoThumbs.W - 12, by = y + VideoThumbs.H - 12;
+            rr.set(bx0, by - 2, bx1, by + 2);
+            p.setColor(0x66000000);
+            c.drawRoundRect(rr, 2, 2, p);
+            rr.right = bx0 + (bx1 - bx0) * Math.min(1f, pos / (float) dur);
+            p.setColor(Look.CREAM);
+            c.drawRoundRect(rr, 2, 2, p);
+        }
+        float cx = 348, ty = y + VideoThumbs.H + 30;
+        Look.text(Look.semibold, 16, Look.captionInk());
+        Look.drawTextCentered(c, title(path), cx, ty, 228);
+        Look.text(Look.medium, 13, Look.captionInk2());
+        String l2 = pos > 0 ? "Sigue en " + clock(pos) + (dur > 0 ? " de " + clock(dur) : "") : dur > 0 ? clock(dur) : "";
+        Look.drawTextCentered(c, l2, cx, ty + 21, 228);
     }
 
     /** Para la tarjeta de Apps. Sin lista aún, la busca en segundo plano: el carrusel no espera a la tarjeta. · For the Apps card. With no list yet, it scans in the background: the carousel doesn't wait for the card. */

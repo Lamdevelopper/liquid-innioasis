@@ -75,6 +75,14 @@ android {
     }
 
     buildTypes {
+        // No depurable: en Android 4.2 una app depurable lleva CheckJNI, y Dalvik aborta la app
+        // entera al listar una carpeta con emoji en un nombre de archivo (UTF-8 de 4 bytes).
+        // Así la build de prueba se comporta como la publicada. · Not debuggable: on Android 4.2 a
+        // debuggable app runs with CheckJNI, and Dalvik aborts the whole app when listing a folder
+        // with an emoji in a file name (4-byte UTF-8). This way the test build behaves like the release.
+        debug {
+            debuggable false
+        }
         release {
             minifyEnabled false
             signingConfig System.getenv('LIQUID_KEYSTORE') ? signingConfigs.publicada : signingConfigs.debug

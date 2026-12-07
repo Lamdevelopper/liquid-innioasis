@@ -119,8 +119,11 @@ public final class L {
             new Rule("Centro: ir a (\\S+) · ↩ salir", "Center: go to $1 · ↩ exit"),
             new Rule("(\\d+) canciones", "$1 songs"),
             new Rule("(\\d+) álbumes", "$1 albums"),
+            new Rule("(\\d+) vídeos con emoji en el nombre: renómbralos", "$1 videos with emoji in the name: rename them"),
             new Rule("(\\d+) vídeos", "$1 videos"),
             new Rule("Seguir: (.+)", "Resume: $1"),
+            new Rule("Sigue en (\\S+) de (\\S+)", "Resumes at $1 of $2"),
+            new Rule("Sigue en (\\S+)", "Resumes at $1"),
             new Rule("(\\d+) de (\\d+) canciones nuevas · (.*)", "$1 of $2 new songs · @3"),
             new Rule("(\\d+) de (\\d+) canciones nuevas", "$1 of $2 new songs"),
             new Rule("unos (\\d+) (s|min)", "about $1 $2"),
@@ -410,6 +413,7 @@ public final class L {
         put("⏮ ⏭ 10 s · rueda: volumen", "⏮ ⏭ 10 s · wheel: volume");
         put("Copia MP4 a la carpeta Videos/", "Copy MP4 files to Videos/");
         put("1 vídeo", "1 video");
+        put("1 vídeo con emoji en el nombre: renómbralo", "1 video with emoji in the name: rename it");
         put("Vídeos de la tarjeta", "Videos on the card");
         put("Fotos", "Photos");
         put("Vídeos", "Videos");
