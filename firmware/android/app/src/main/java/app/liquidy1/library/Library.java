@@ -282,16 +282,37 @@ public final class Library {
             paths.add(path);
             scanDone++;
             // Guardado parcial cada 15 s: si el proceso muere, no se empieza de cero. · Partial save every 15 s: if the process dies, it does not start from zero.
+            // Se mezcla con la caché vieja: si no, lo que aún no se recorrió se perdía y al
+            // reiniciar había que releerlo todo. · Merged with the old cache: otherwise what
+            // was not visited yet was lost and a restart had to re-read everything.
             if (readNow > 0 && SystemClock.uptimeMillis() - lastSave > 15000) {
-                writeCache(cacheFile, next);
+                HashMap<String, Tags> merged = new HashMap<>(cache);
+                merged.putAll(next);
+                writeCache(cacheFile, merged);
                 lastSave = SystemClock.uptimeMillis();
             }
         }
         if (mmr != null) { try { mmr.release(); } catch (Exception ignored) {} }
         // Se conservan las entradas de almacenamientos que ahora no están montados. · Entries for storages not mounted now are kept.
+        // En el arranque, una raíz «montada» sin ningún archivo de música (tarjeta a medio
+        // montar) tampoco se poda: antes la caché se vaciaba y se releía todo.
+        //
+        // At boot, a «mounted» root with no music files at all (card half-mounted) is not
+        // pruned either: the cache used to be emptied and everything re-read.
+        HashSet<String> emptyRoots = new HashSet<>();
+        if (boot) {
+            for (File r : roots) {
+                boolean any = false;
+                for (String k : next.keySet()) if (k.startsWith(r.getAbsolutePath() + "/")) { any = true; break; }
+                if (!any) emptyRoots.add(r.getAbsolutePath() + "/");
+            }
+        }
         int kept = 0;
         for (Map.Entry<String, Tags> e : cache.entrySet()) {
-            if (!next.containsKey(e.getKey()) && !underAny(e.getKey(), roots)) { next.put(e.getKey(), e.getValue()); kept++; }
+            if (next.containsKey(e.getKey())) continue;
+            boolean inEmpty = false;
+            for (String er : emptyRoots) if (e.getKey().startsWith(er)) { inEmpty = true; break; }
+            if (inEmpty || !underAny(e.getKey(), roots)) { next.put(e.getKey(), e.getValue()); kept++; }
         }
         if (readNow > 0 || dirty || next.size() != cache.size()) writeCache(cacheFile, next);
 
@@ -573,7 +594,12 @@ public final class Library {
 
     private static HashMap<String, Tags> readCache(File f) {
         HashMap<String, Tags> out = new HashMap<>();
-        if (!f.exists()) return out;
+        if (!f.exists()) {
+            // Se murió justo entre los dos renombrados: queda la copia .bak. · Died right between the two renames: the .bak copy is left.
+            File bak = new File(f.getPath() + ".bak");
+            if (!bak.exists()) return out;
+            f = bak;
+        }
         try {
             BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
             String line;
@@ -620,9 +646,13 @@ public final class Library {
             w.flush();
             out.getFD().sync();
             w.close();
+            // Se conserva la anterior como .bak hasta tener la nueva en su sitio. · The previous one is kept as .bak until the new one is in place.
+            File bak = new File(f.getPath() + ".bak");
             if (!tmp.renameTo(f)) {
-                f.delete();
-                tmp.renameTo(f);
+                bak.delete();
+                if (f.exists()) f.renameTo(bak);
+                if (!tmp.renameTo(f) && bak.exists()) bak.renameTo(f);
+                bak.delete();
             }
         } catch (IOException ignored) {}
     }

@@ -98,13 +98,68 @@ public final class Look {
         return new java.io.File(android.os.Environment.getExternalStorageDirectory(), "Liquid/Wallpapers");
     }
 
+    /** Carpeta Liquid/<sub> de un almacenamiento, sin importar mayúsculas; null si no existe. · Liquid/<sub> folder of a storage, case-insensitive; null if missing. */
+    private static java.io.File findIn(java.io.File root, String sub) {
+        java.io.File cur = root;
+        for (String part : new String[]{"Liquid", sub}) {
+            java.io.File exact = new java.io.File(cur, part);
+            if (exact.isDirectory()) { cur = exact; continue; }
+            java.io.File[] kids = cur.listFiles();
+            java.io.File hit = null;
+            if (kids != null) for (java.io.File k : kids) if (k.isDirectory() && k.getName().equalsIgnoreCase(part)) { hit = k; break; }
+            if (hit == null) return null;
+            cur = hit;
+        }
+        return cur;
+    }
+
+    /**
+     * Las carpetas de fondos de todos los almacenamientos montados (tarjeta e interno),
+     * no solo del primero: así el fondo elegido se encuentra aunque la tarjeta sea la segunda.
+     *
+     * The wallpaper folders of every mounted storage (card and internal), not just the
+     * first: so the chosen wallpaper is found even if the card is the second one.
+     */
+    private static java.util.List<java.io.File> wallpaperDirs() {
+        java.util.List<java.io.File> roots = new java.util.ArrayList<>(app.liquidy1.library.Library.roots());
+        java.io.File ext = android.os.Environment.getExternalStorageDirectory();
+        boolean has = false;
+        for (java.io.File r : roots) if (r.getAbsolutePath().equals(ext.getAbsolutePath())) has = true;
+        if (!has) roots.add(ext);
+        java.util.List<java.io.File> out = new java.util.ArrayList<>();
+        for (java.io.File r : roots) {
+            java.io.File d = findIn(r, "Wallpapers");
+            if (d != null) out.add(d);
+        }
+        return out;
+    }
+
+    /**
+     * Crea Liquid/Wallpapers y Liquid/Backup si faltan, para que el usuario encuentre
+     * cada cosa en su carpeta. Solo con la tarjeta montada y escribible.
+     *
+     * Creates Liquid/Wallpapers and Liquid/Backup if missing, so the user finds each
+     * thing in its folder. Only with the card mounted and writable.
+     */
+    public static void ensureFolders() {
+        try {
+            if (!android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState())) return;
+            java.io.File root = android.os.Environment.getExternalStorageDirectory();
+            for (String sub : new String[]{"Wallpapers", "Backup"}) {
+                if (findIn(root, sub) == null) new java.io.File(root, "Liquid/" + sub).mkdirs();
+            }
+        } catch (RuntimeException ignored) {}
+    }
+
     private static java.io.File cardWallpaper(String name) {
-        java.io.File[] fs = cardWallpapers().listFiles();
-        if (fs != null) for (java.io.File f : fs) {
-            String n = f.getName(), low = n.toLowerCase(Locale.ROOT);
-            int dot = n.lastIndexOf('.');
-            if (dot > 0 && n.substring(0, dot).equals(name)
-                    && (low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg"))) return f;
+        for (java.io.File dir : wallpaperDirs()) {
+            java.io.File[] fs = dir.listFiles();
+            if (fs != null) for (java.io.File f : fs) {
+                String n = f.getName(), low = n.toLowerCase(Locale.ROOT);
+                int dot = n.lastIndexOf('.');
+                if (dot > 0 && n.substring(0, dot).equals(name)
+                        && (low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg"))) return f;
+            }
         }
         return null;
     }
@@ -118,8 +173,9 @@ public final class Look {
             if (list != null) files.addAll(java.util.Arrays.asList(list));
         } catch (Exception ignored) {}
         for (String n : Prefs.WALLPAPERS) if (files.contains(slug(n) + ".png")) out.add(n);
-        java.io.File[] fs = cardWallpapers().listFiles();
-        if (fs != null) {
+        for (java.io.File dir : wallpaperDirs()) {
+            java.io.File[] fs = dir.listFiles();
+            if (fs == null) continue;
             java.util.Arrays.sort(fs);
             for (java.io.File f : fs) {
                 String n = f.getName(), low = n.toLowerCase(Locale.ROOT);
@@ -209,9 +265,27 @@ public final class Look {
         return b;
     }
 
+    /** El fondo elegido no estaba (tarjeta sin montar al encender): se usa el de reserva y se reintenta. · The chosen background was missing (card not mounted at boot): the fallback is used and it is retried. */
+    private static boolean wallpaperFallback;
+
+    /**
+     * Llamar cuando la tarjeta se monta o la biblioteca se publica: si el fondo elegido
+     * estaba en la tarjeta y no se encontró al encender, se vuelve a buscar. true si cambió.
+     *
+     * Call when the card mounts or the library is published: if the chosen background was
+     * on the card and was not found at boot, it is looked for again. true if it changed.
+     */
+    public static boolean retryWallpaper() {
+        if (!wallpaperFallback) return false;
+        loadWallpaper();
+        blurred = null;
+        return !wallpaperFallback;
+    }
+
     private static void loadWallpaper() {
         wallpaperName = Prefs.wallpaper();
         Bitmap b = wallpaperBitmap(wallpaperName);
+        wallpaperFallback = b == null;
         if (b == null) b = generated(true);   // un fondo que no está (p. ej. Nácar sin compilar): Liquid claro · a missing background (e.g. Nácar not built): Liquid claro
         wallpaper = b;
         // Mide la zona del panel (izquierda) en una miniatura. · Measures the panel area (left) on a thumbnail.

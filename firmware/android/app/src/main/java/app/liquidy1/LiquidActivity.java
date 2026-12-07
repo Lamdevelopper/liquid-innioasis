@@ -40,6 +40,7 @@ import app.liquidy1.ui.ControlCenter;
 import app.liquidy1.ui.Ease;
 import app.liquidy1.ui.Motion;
 import app.liquidy1.ui.Look;
+import app.liquidy1.ui.Tiles;
 import app.liquidy1.ui.Overlay;
 
 /**
@@ -285,6 +286,8 @@ public final class LiquidActivity extends Activity implements KeyRouter.Listener
             toast(count + " canciones listas");
         }
         if (!lib.storage) toast("Tarjeta no disponible (¿conectada al PC por USB?)");
+        if (lib.storage) Look.ensureFolders();
+        if (Look.retryWallpaper()) { Tiles.clear(); }
         refresh();
         h.post(cargaCheck);
     }
@@ -311,6 +314,7 @@ public final class LiquidActivity extends Activity implements KeyRouter.Listener
     private final BroadcastReceiver mediaMounts = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             ArtCache.clear();
+            if (Look.retryWallpaper()) { Tiles.clear(); refresh(); }
             Library.get().load(LiquidActivity.this);
             h.removeCallbacks(cargaCheck);
             h.postDelayed(cargaCheck, 250);
