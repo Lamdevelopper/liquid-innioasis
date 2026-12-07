@@ -24,6 +24,7 @@ import app.liquidy1.ui.Ease;
 import app.liquidy1.ui.Icons;
 import app.liquidy1.ui.Tiles;
 import app.liquidy1.ui.Look;
+import app.liquidy1.video.Videos;
 
 /**
  * Extras como carrusel vertical, como el de la referencia (iPod con Liquid
@@ -131,7 +132,11 @@ public final class ExtrasScreen extends Screen {
                 "info", () -> CronometroScreen.isRunning() ? "Centro: ver" : "Centro: empezar",
                 () -> app.nav.push(new CronometroScreen(app))));
         entries.add(stock(app, "Fotos", "photo", "com.innioasis.y1/com.innioasis.y1.activity.PhotosActivity", () -> tal));
-        entries.add(stock(app, "Vídeos", "video", "com.innioasis.y1/com.innioasis.y1.activity.video.VideoListActivity", () -> tal));
+        // Vídeos: reproductor propio (VideoActivity), no depende de la app de serie. · Videos: our own player (VideoActivity), independent of the stock app.
+        entries.add(new Entry("Vídeos", "video",
+                "play", Videos::countLine,
+                "info", () -> "⏮ ⏭ 10 s · rueda: volumen",
+                () -> app.nav.push(Videos.list(app))));
         entries.add(stock(app, "E-book", "ebook", "com.innioasis.y1/com.innioasis.y1_eBook.ui.main.MainActivity", () -> tal));
         entries.add(stock(app, "Calculadora", "calc", "com.innioasis.y1/com.innioasis.y1_calculator.ui.CalculatorActivity", () -> tal));
         entries.add(stock(app, "Calendario", "cal", "com.innioasis.y1/com.innioasis.y1_calendar.ui.CalendarActivity", ExtrasScreen::today));

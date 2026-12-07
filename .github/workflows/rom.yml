@@ -1,11 +1,14 @@
 # Publica Liquid Y1 para el Actualizador (Updater CE).
 #
 # Al subir una etiqueta v* (o a mano desde Actions), compila el APK de release y lo
-# mete en dos bases:
-#   rom.zip                   -> software original 3.1.2 (y1-community/y1-stock-rom), Y1 tipo A
-#   rom_better-y.zip          -> Better-Y, Y1 tipo A
-#   rom_better-y_type_b.zip   -> Better-Y, Y1 tipo B
-#   LiquidY1.apk              -> la app sola, para instalar con adb
+# mete en dos bases. Los nombres llevan la versión: el Actualizador guarda lo que
+# extrae por nombre de zip, y un «rom.zip» nuevo con el nombre de siempre podría
+# instalar las imágenes viejas de su caché.
+#   liquid-y1_<v>.zip                   -> software original 3.1.2 (y1-community/y1-stock-rom), Y1 tipo A
+#   liquid-y1-better-y_<v>.zip          -> Better-Y, Y1 tipo A
+#   liquid-y1-better-y_<v>_type_b.zip   -> Better-Y, Y1 tipo B
+#   LiquidY1.apk                        -> la app sola, para instalar con adb
+#   SHA256SUMS.txt                      -> sumas de todo lo anterior
 # Los ROM de Better-Y solo se adjuntan a la release si la variable del repositorio
 # LIQUID_PUBLICAR_BETTERY vale 'true' (cuando Leska1337 dé permiso); si no, quedan
 # como artefacto de la ejecución, para probarlos.
@@ -34,6 +37,7 @@ env:
   BETTERY_REPO: Leska1337/better-Y
   BETTERY_TAG: ${{ inputs.bettery_tag || 'v1.2.1' }}
   PUBLICAR_BETTERY: ${{ vars.LIQUID_PUBLICAR_BETTERY == 'true' }}
+  ES_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   rom:
@@ -51,6 +55,13 @@ jobs:
       - name: Herramientas
         run: sudo apt-get update && sudo apt-get install -y e2fsprogs android-sdk-libsparse-utils zip unzip
 
+      - name: Versión
+        run: |
+          if [ "$ES_RELEASE" = "true" ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-prueba.${GITHUB_RUN_NUMBER}"; fi
+          echo "LIQUID_VERSION_NAME=$v" >> "$GITHUB_ENV"
+          echo "LIQUID_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "Liquid Y1 $v (versionCode $((100 + GITHUB_RUN_NUMBER)))"
+
       - name: Clave de firma
         env:
           KEYSTORE_B64: ${{ secrets.LIQUID_KEYSTORE_B64 }}
@@ -58,8 +69,13 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/liquid.jks"
             echo "LIQUID_KEYSTORE=$RUNNER_TEMP/liquid.jks" >> "$GITHUB_ENV"
+          elif [ "$ES_RELEASE" = "true" ]; then
+            # Una release firmada con la clave de depuración de un runner cambia de firma
+            # en cada versión: ni adb ni el sistema dejarían actualizar encima.
+            echo "::error::Falta LIQUID_KEYSTORE_B64: una release sin clave fija no se puede actualizar después"
+            exit 1
           else
-            echo "::warning::Sin LIQUID_KEYSTORE_B64: el APK se firma con la clave de depuración"
+            echo "::warning::Sin LIQUID_KEYSTORE_B64: el APK de prueba se firma con la clave de depuración"
           fi
 
       - name: APK de release
@@ -74,6 +90,8 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/prueba"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/LiquidY1.apk"
+          # El APK tiene que estar firmado y abrir como zip.
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --print-certs "$RUNNER_TEMP/out/LiquidY1.apk" | head -n 3
 
       - name: ROM base
         env:
@@ -88,19 +106,22 @@ jobs:
         run: |
           chmod +x firmware/rom/construir_rom.sh
           apk="$RUNNER_TEMP/out/LiquidY1.apk"
+          v="$LIQUID_VERSION_NAME"
           # Software original: solo tipo A (no hay 3.1.2 para tipo B).
-          firmware/rom/construir_rom.sh "$RUNNER_TEMP/native/rom.zip" "$apk" "$RUNNER_TEMP/out/rom.zip"
+          firmware/rom/construir_rom.sh "$RUNNER_TEMP/native/rom.zip" "$apk" "$RUNNER_TEMP/out/liquid-y1_$v.zip" "$v" "Type A"
           # Better-Y: a la release solo con permiso; si no, al artefacto de prueba.
           dest="$RUNNER_TEMP/prueba"
           [ "$PUBLICAR_BETTERY" = "true" ] && dest="$RUNNER_TEMP/out"
-          firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom.zip" "$apk" "$dest/rom_better-y.zip"
+          firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom.zip" "$apk" "$dest/liquid-y1-better-y_$v.zip" "$v" "Type A"
           if [ -f "$RUNNER_TEMP/bettery/rom_type_b.zip" ]; then
-            firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom_type_b.zip" "$apk" "$dest/rom_better-y_type_b.zip"
+            firmware/rom/construir_rom.sh "$RUNNER_TEMP/bettery/rom_type_b.zip" "$apk" "$dest/liquid-y1-better-y_${v}_type_b.zip" "$v" "Type B"
           fi
           cp firmware/rom/updater.png "$RUNNER_TEMP/out/"
           for d in "$RUNNER_TEMP/out" "$RUNNER_TEMP/prueba"; do
-            (cd "$d" && for f in *; do [ -f "$f" ] && sha256sum "$f" > "$f.sha256"; done) || true
+            files=$(cd "$d" && ls *.zip *.apk 2>/dev/null || true)
+            if [ -n "$files" ]; then (cd "$d" && sha256sum $files > SHA256SUMS.txt); fi
           done
+          ls -la "$RUNNER_TEMP/out" "$RUNNER_TEMP/prueba"
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -111,11 +132,13 @@ jobs:
             Liquid Y1 ${{ github.ref_name }}.
 
             **Install:** open Updater CE, choose Liquid Y1 and install. This is a clean install:
-            it erases the Y1's settings and apps, not the music on the card. On first boot the Y1 starts with a short walkthrough.
+            it erases the Y1's settings and apps, not the music on the card. When the flash ends,
+            unplug the Y1 and press Power; the first boot takes a little longer. It starts with a short walkthrough.
 
-            - `rom.zip`: Y1 type A, on Original Software ${{ env.NATIVE_TAG }}
-            - `rom_better-y.zip` / `rom_better-y_type_b.zip`: Y1 type A / type B, on Better-Y ${{ env.BETTERY_TAG }} (when included)
-            - `LiquidY1.apk`: the app alone, for adb installs
+            - `liquid-y1_${{ env.LIQUID_VERSION_NAME }}.zip`: Y1 type A, on Original Software ${{ env.NATIVE_TAG }}
+            - `liquid-y1-better-y_*.zip`: Y1 type A / type B, on Better-Y ${{ env.BETTERY_TAG }} (when included)
+            - `LiquidY1.apk`: the app alone, for adb installs and updates
+            - `SHA256SUMS.txt`: checksums (`sha256sum -c SHA256SUMS.txt`)
 
       - name: Artefactos
         uses: actions/upload-artifact@v4

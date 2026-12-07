@@ -52,6 +52,12 @@ You need a Y1 running the original software or Better-Y, a USB cable, and [adb](
 
 To go back to the original software at any time, hold ↩ for five seconds.
 
+If the install fails:
+
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` or `INCONSISTENT_CERTIFICATES`: the Liquid you already have is signed with another key (for example, a release and one you built). Uninstall it first with `adb uninstall app.liquidy1`; you lose its settings, not your music.
+- `INSTALL_FAILED_VERSION_DOWNGRADE`: you already have a newer version. Install the latest release.
+- The Y1 doesn't show up in `adb devices`: turn on USB debugging in the Y1's Android settings and try another cable (many only charge).
+
 ## What it does
 
 - Home has seven rows that never move, so you can use it without looking. The right side shows a live preview of the selected row.
@@ -61,6 +67,7 @@ To go back to the original software at any time, hold ↩ for five seconds.
 - The glass adapts to the wallpaper. Over light areas it turns light with dark text; over dark areas it stays smoked with light text.
 - The original software is always there. Hold ↩ for five seconds to switch to it (or to Rockbox), and again to come back.
 - First start opens a short walkthrough: language, controls, the Control Center and how to add music.
+- Videos with our own player (Apps → Videos): MP4 and the formats the Y1 can decode, from the `Videos/` folder on the card. It remembers where you stopped. ⏮ ⏭ jump 10 s, the wheel changes the volume. It runs in a separate process, so a broken file can't take the launcher down.
 - English and Spanish.
 
 ## Controls
@@ -95,6 +102,8 @@ The glass and text adapt to each image on their own. To remove a wallpaper, dele
 
 ## Build
 
+You don't need the history to build: `git clone --depth 1 https://github.com/Lamdevelopper/liquid-innioasis` downloads only the latest version.
+
 You need JDK 17 and the Android SDK.
 
 ```sh
@@ -104,7 +113,7 @@ cd firmware/android
 
 The APK ends up in `firmware/android/app/build/outputs/apk/debug/`. Wallpapers come from `fotos/fondos-ia/`; two more (Liquid and Liquid light) are drawn in code.
 
-`firmware/rom/` builds the `rom.zip` that Updater CE installs: it puts the APK into the system image of the original software or Better-Y. GitHub Actions runs it when a `v*` tag is pushed. The details are in [firmware/rom/README.md](firmware/rom/README.md) (Spanish).
+`firmware/rom/` builds the ROM that Updater CE installs (`liquid-y1_<version>.zip`): it puts the APK into the system image of the original software or Better-Y. GitHub Actions runs it when a `v*` tag is pushed. The details are in [firmware/rom/README.md](firmware/rom/README.md) (Spanish).
 
 ## How it works
 

@@ -119,6 +119,8 @@ public final class L {
             new Rule("Centro: ir a (\\S+) · ↩ salir", "Center: go to $1 · ↩ exit"),
             new Rule("(\\d+) canciones", "$1 songs"),
             new Rule("(\\d+) álbumes", "$1 albums"),
+            new Rule("(\\d+) vídeos", "$1 videos"),
+            new Rule("Seguir: (.+)", "Resume: $1"),
             new Rule("(\\d+) de (\\d+) canciones nuevas · (.*)", "$1 of $2 new songs · @3"),
             new Rule("(\\d+) de (\\d+) canciones nuevas", "$1 of $2 new songs"),
             new Rule("unos (\\d+) (s|min)", "about $1 $2"),
@@ -405,6 +407,10 @@ public final class L {
         put("Centro: ver", "Center: view");
         put("Se abre tal cual · ↩ vuelve", "Opens as is · ↩ returns");
         put("Del firmware de serie", "From the stock firmware");
+        put("⏮ ⏭ 10 s · rueda: volumen", "⏮ ⏭ 10 s · wheel: volume");
+        put("Copia MP4 a la carpeta Videos/", "Copy MP4 files to Videos/");
+        put("1 vídeo", "1 video");
+        put("Vídeos de la tarjeta", "Videos on the card");
         put("Fotos", "Photos");
         put("Vídeos", "Videos");
         put("E-book", "E-book");

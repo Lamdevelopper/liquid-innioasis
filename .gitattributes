@@ -1,0 +1,13 @@
+# Scripts de shell con LF también en Windows: con CRLF, bash no los ejecuta.
+*.sh      text eol=lf
+gradlew   text eol=lf
+*.bat     text eol=crlf
+
+# Binarios
+*.png     binary
+*.ttf     binary
+*.jar     binary
+
+# Fuera del zip «Download ZIP» y de los tarballs de las releases: solo sirven para desarrollar.
+firmware/simulador/  export-ignore
+docs/capturas/       export-ignore

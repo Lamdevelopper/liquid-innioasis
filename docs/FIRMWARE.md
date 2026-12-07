@@ -299,7 +299,7 @@ Los ajustes del motor Liquid son los de Rockbox, cada uno con una línea que dic
 | Graves perceptuales y menos fatiga auditiva | Nivel y precorte; débil, moderada o fuerte |
 | Salida | Qué hace ahora (bit a bit, 64 → 16 bits…), margen automático, precorte y dither |
 
-**Perfiles de sonido** (`plans/019-perfiles-de-sonido.md`): la cápsula **Sonido** del Centro de control, o Sonido → Perfil, abre una hoja con 20 perfiles calibrados. Cada uno es un juego completo de ajustes con una referencia publicada: Neutro, Referencia Harman, Natural en auriculares (Chu Moy), Escucha larga (Meier), Voz clara, Noche (ISO 226), Más graves, Auriculares pequeños, Más detalle, Escenario amplio y los nueve preajustes de serie del Y1, en 64 bits.
+**Perfiles de sonido** (plan 019, en el historial del repositorio): la cápsula **Sonido** del Centro de control, o Sonido → Perfil, abre una hoja con 20 perfiles calibrados. Cada uno es un juego completo de ajustes con una referencia publicada: Neutro, Referencia Harman, Natural en auriculares (Chu Moy), Escucha larga (Meier), Voz clara, Noche (ISO 226), Más graves, Auriculares pequeños, Más detalle, Escenario amplio y los nueve preajustes de serie del Y1, en 64 bits.
 
 Al girar, el perfil suena ya; la hoja dibuja su curva real y dice qué hace. También hay **Rock** y **Brain.fm**, calibrados midiendo tu biblioteca, y **Auto**: cada canción con el perfil de su género, considerando la pieza (podcast, Brain.fm, año). Tocar un ajuste a mano lo deja en «Personalizado». Con el motor de Android, la cápsula abre los preajustes del sistema.
 

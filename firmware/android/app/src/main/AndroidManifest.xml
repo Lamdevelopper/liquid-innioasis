@@ -73,6 +73,21 @@
             </intent-filter>
         </activity>
 
+        <!--
+            Reproductor de vídeo propio, en un proceso aparte («:video»): si el decodificador
+            falla con un archivo, Liquid sigue en pie. · Our own video player, in a separate
+            process («:video»): if the decoder fails on a file, Liquid stays up.
+        -->
+        <activity
+            android:name=".video.VideoActivity"
+            android:exported="false"
+            android:process=":video"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|navigation"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <service
             android:name=".Atajo"
             android:exported="false"

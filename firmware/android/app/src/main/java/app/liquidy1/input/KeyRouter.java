@@ -148,6 +148,9 @@ public final class KeyRouter {
 
     public boolean isHeld(int btn) { return heldBtn == btn; }
 
+    /** Olvida el botón mantenido (la ventana perdió el foco antes de soltarlo). · Forgets the held button (the window lost focus before it was released). */
+    public void reset() { cancelHold(); }
+
     private void cancelHold() {
         h.removeCallbacks(holdTimer);
         h.removeCallbacks(offTimer);

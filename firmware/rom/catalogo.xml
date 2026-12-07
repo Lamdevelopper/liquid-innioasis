@@ -13,13 +13,16 @@
      Leska1337 dé permiso y la variable LIQUID_PUBLICAR_BETTERY esté en 'true',
      que es lo que adjunta sus ROM a la release.
 
+  package_name_*: los zip llevan la versión en el nombre (liquid-y1_0.2.0.zip…) y aquí
+  van como comodín. El Actualizador guarda lo que extrae por nombre de zip: con un
+  «rom.zip» de nombre fijo, una versión nueva podría instalar las imágenes viejas.
   do_not_keep_data: instalación limpia; el Actualizador borra ajustes y apps.
   post_install: la página de primeros pasos (docs/instalar en GitHub Pages).
 -->
 
 <package name="Liquid Y1" brand="Innioasis" repo="Lamdevelopper/liquid-innioasis" device="Y1"
          url="https://github.com/Lamdevelopper/liquid-innioasis" type="img" handler="Custom Firmware"
-         package_name_y1="rom.zip"
+         package_name_y1="liquid-y1_*.zip"
          derivative="y1-community/y1-stock-rom" do_not_keep_data="true"
          icon="https://github.com/Lamdevelopper/liquid-innioasis/raw/main/firmware/rom/updater.png"
          post_install="https://lamdevelopper.github.io/liquid-innioasis/instalar/"
@@ -27,7 +30,7 @@
 
 <package name="Liquid Y1 (Better-Y)" brand="Innioasis" repo="Lamdevelopper/liquid-innioasis" device="Y1"
          url="https://github.com/Lamdevelopper/liquid-innioasis" type="img" handler="Custom Firmware"
-         package_name_y1="rom_better-y.zip" package_name_y1_type_b="rom_better-y_type_b.zip"
+         package_name_y1="liquid-y1-better-y_*.zip" package_name_y1_type_b="liquid-y1-better-y_*_type_b.zip"
          derivative="Leska1337/better-Y" do_not_keep_data="true"
          icon="https://github.com/Lamdevelopper/liquid-innioasis/raw/main/firmware/rom/updater.png"
          post_install="https://lamdevelopper.github.io/liquid-innioasis/instalar/"

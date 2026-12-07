@@ -13,7 +13,7 @@ import app.liquidy1.Prefs;
 
 /**
  * Baldosas de app con el lenguaje de iOS 26, horneadas en
- * fotos/componentes/iconos-ios/exportar_firmware.py y copiadas a
+ * exportar_firmware.py (repositorio del tema, liquid-y1) y copiadas a
  * assets/baldosas/&lt;apariencia&gt;/&lt;nombre&gt;_&lt;tamaño&gt;.png.
  *
  * Cada PNG mide tamaño + 2 · margen (la sombra exterior va horneada) y se
@@ -21,7 +21,7 @@ import app.liquidy1.Prefs;
  * icono de trazo de siempre.
  *
  * App tiles in the iOS 26 language, baked in
- * fotos/componentes/iconos-ios/exportar_firmware.py and copied to
+ * exportar_firmware.py (theme repository, liquid-y1) and copied to
  * assets/baldosas/&lt;appearance&gt;/&lt;name&gt;_&lt;size&gt;.png.
  *
  * Each PNG measures size + 2 · margin (the outer shadow is baked) and is drawn

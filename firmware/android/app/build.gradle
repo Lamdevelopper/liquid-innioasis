@@ -21,7 +21,7 @@ tasks.register('copyLiquidAssets', Copy) {
         include 'InterLG-Medium.ttf', 'Inter-SemiBold.ttf'
         into 'fuentes'
     }
-    // Baldosas de app: fotos/componentes/iconos-ios/exportar_firmware.py. · App tiles: fotos/componentes/iconos-ios/exportar_firmware.py.
+    // Baldosas de app, generadas en el repositorio del tema (liquid-y1). · App tiles, generated in the theme repository (liquid-y1).
     from(new File(repo, 'fotos/componentes/iconos-ios/salida')) {
         include '**/*.png'
         into 'baldosas'
@@ -43,8 +43,13 @@ android {
         // emulators without scoped storage.
         minSdk 17
         targetSdk 28
-        versionCode 1
-        versionName '0.1.0-fase1'
+        // Las releases las numera el workflow (etiqueta v* y número de ejecución): cada
+        // versión publicada tiene un versionCode mayor, así adb y el sistema la aceptan
+        // como actualización. · Releases are numbered by the workflow (v* tag and run
+        // number): each published version has a higher versionCode, so adb and the
+        // system accept it as an update.
+        versionCode((System.getenv('LIQUID_VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('LIQUID_VERSION_NAME') ?: '0.1.0-dev'
     }
 
     sourceSets {
