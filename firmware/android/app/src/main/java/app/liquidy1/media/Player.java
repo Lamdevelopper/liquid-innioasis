@@ -97,11 +97,137 @@ public final class Player implements AudioManager.OnAudioFocusChangeListener {
         c.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context x, Intent i) {
                 int st = i.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1);
+                android.bluetooth.BluetoothDevice d = i.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE);
+                if (st == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+                    btDevice = d;
+                    // Recién conectado, el nombre a veces aún no está: se vuelve a preguntar. · Just connected, the name is sometimes not there yet: ask again.
+                    if (d == null || d.getName() == null) h.postDelayed(new Runnable() { @Override public void run() { refrescarBt(); } }, 1000);
+                    if (d != null) h.postDelayed(new Runnable() { @Override public void run() { bateriaBt(d); } }, 2500);
+                } else if (st == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                    btDevice = null;
+                    if (d != null) { bateriaBt.remove(d.getAddress()); pararHfp(d.getAddress()); }
+                }
+                btConectando = st == android.bluetooth.BluetoothProfile.STATE_CONNECTING;
                 if (st == android.bluetooth.BluetoothProfile.STATE_CONNECTED && Prefs.bool("btMax", true)) {
                     h.postDelayed(new Runnable() { @Override public void run() { bluetoothAlMaximo(); } }, 1500);
                 }
             }
         }, new IntentFilter(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED));
+        // Si ya estaba conectado al arrancar, el aviso no llega: se pregunta una vez. · If already connected at start, no broadcast arrives: ask once.
+        refrescarBt();
+    }
+
+    /** Audífono Bluetooth conectado, o null. · Connected Bluetooth headphones, or null. */
+    private volatile android.bluetooth.BluetoothDevice btDevice;
+    private volatile boolean btPreguntando;
+    /** Un audífono se está conectando (p. ej. al encenderlo). · Headphones are connecting (e.g. when switched on). */
+    public volatile boolean btConectando;
+    private volatile long btUltima = -10000;
+
+    /** Pregunta al perfil A2DP qué dispositivo está conectado. · Asks the A2DP profile which device is connected. */
+    private void refrescarBt() {
+        final android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+        long ahora = android.os.SystemClock.uptimeMillis();
+        if (ba == null || !ba.isEnabled() || btPreguntando || ahora - btUltima < 3000) return;
+        btPreguntando = true;
+        btUltima = ahora;
+        boolean ok = ba.getProfileProxy(ctx, new android.bluetooth.BluetoothProfile.ServiceListener() {
+            @Override public void onServiceConnected(int profile, android.bluetooth.BluetoothProfile proxy) {
+                List<android.bluetooth.BluetoothDevice> ds = proxy.getConnectedDevices();
+                btDevice = ds.isEmpty() ? null : ds.get(0);
+                final android.bluetooth.BluetoothDevice dev = btDevice;
+                if (dev != null) h.post(new Runnable() { @Override public void run() { bateriaBt(dev); } });
+                ba.closeProfileProxy(profile, proxy);
+                btPreguntando = false;
+            }
+            @Override public void onServiceDisconnected(int profile) { btPreguntando = false; }
+        }, android.bluetooth.BluetoothProfile.A2DP);
+        if (!ok) btPreguntando = false;
+    }
+
+    // --- Batería de los audífonos · Headphone battery ------------------------------------
+    // Por el canal de manos libres (HfpBateria): el audífono la manda al conectar y cuando cambia.
+    // Over the hands-free channel: the headset sends it on connect and when it changes.
+    private final java.util.Map<String, Integer> bateriaBt = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, app.liquidy1.media.HfpBateria> hfp = new java.util.HashMap<>();
+
+    /** Batería del dispositivo (0–100), o −1 si no la ha dicho. · Device battery, or −1 if not reported. */
+    public int bateria(android.bluetooth.BluetoothDevice d) {
+        Integer b = d == null ? null : bateriaBt.get(d.getAddress());
+        return b == null ? -1 : b;
+    }
+
+    private void bateriaBt(android.bluetooth.BluetoothDevice d) {
+        if (hfp.containsKey(d.getAddress())) return;
+        android.os.ParcelUuid[] u = d.getUuids();
+        boolean manosLibres = false;
+        if (u != null) for (android.os.ParcelUuid x : u) if (x.toString().startsWith("0000111e")) manosLibres = true;
+        if (!manosLibres) return;   // sin manos libres no hay batería · no hands-free, no battery
+        final String addr = d.getAddress();
+        app.liquidy1.media.HfpBateria b = new app.liquidy1.media.HfpBateria(d, (dev, pct) -> h.post(() -> {
+            bateriaBt.put(addr, pct);
+            changed();
+        }), () -> h.post(() -> hfp.remove(addr)));
+        hfp.put(addr, b);
+        b.arrancar();
+    }
+
+    private void pararHfp(String addr) {
+        app.liquidy1.media.HfpBateria b = hfp.remove(addr);
+        if (b != null) b.parar();
+    }
+
+    /** Nombre del audífono Bluetooth («AirPods de Ana», «Hesh ANC»), o null. · Bluetooth headphones name, or null. */
+    public String btName() {
+        android.bluetooth.BluetoothDevice d = btDevice;
+        if (d == null) { refrescarBt(); return null; }   // Bluetooth encendido después de arrancar · Bluetooth turned on after start
+        String n = d.getName();                          // se lee del servicio cada vez · read from the service each time
+        if (n == null || n.isEmpty()) { refrescarBt(); return null; }
+        return n;
+    }
+
+    /**
+     * Salida actual para el icono:
+     * - "earbuds": sin cable, por el nombre (AirPods, Buds, Pods, AirPro…).
+     * - "headphones-bt": diadema Bluetooth (clase de audífono: Hesh ANC, WH-1000…).
+     * - "bt": otros (bocina, auto); "headphones": con cable; "speaker": el altavoz del Y1.
+     * Android 4.2 no tiene BLE, así que no se sabe cuál auricular está puesto ni su batería.
+     *
+     * Current output for the icon. Android 4.2 has no BLE, so which bud is worn and its
+     * battery are unknown: earbuds always show the pair.
+     */
+    public String salida() {
+        if (am.isBluetoothA2dpOn()) { btName(); return iconoBt(btDevice); }
+        return am.isWiredHeadsetOn() ? "headphones" : "speaker";
+    }
+
+    /** Icono de un dispositivo Bluetooth: "earbuds", "headphones-bt" o "bt". · Icon for a Bluetooth device. */
+    public static String iconoBt(android.bluetooth.BluetoothDevice d) {
+        if (d == null) return "bt";
+        String n = d.getName();
+        n = n == null ? "" : n.toLowerCase(java.util.Locale.ROOT);
+        if (n.matches(".*(pods|buds|air ?pro|tws|earbud|freebud).*")) return "earbuds";
+        android.bluetooth.BluetoothClass k = d.getBluetoothClass();
+        int dev = k != null ? k.getDeviceClass() : -1;
+        if (dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_WEARABLE_HEADSET
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE
+                || n.matches(".*(hesh|crusher|headphone|wh-|qc ?[0-9]).*")) return "headphones-bt";
+        if (dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_VIDEO_DISPLAY_AND_LOUDSPEAKER
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_VIDEO_MONITOR
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_SET_TOP_BOX
+                || n.matches("(.*[^a-z])?tv([^a-z].*)?|.*(bravia|xbr|monitor|display|chromecast|fire ?tv|roku).*")) return "tv";
+        if (dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_LOUDSPEAKER
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_HIFI_AUDIO
+                || dev == android.bluetooth.BluetoothClass.Device.AUDIO_VIDEO_PORTABLE_AUDIO
+                || n.matches(".*(speaker|soundlink|boom|jbl|flip|charge|soundcore|echo|homepod|sonos|bocina).*")) return "speaker-bt";
+        return "bt";
+    }
+
+    /** Texto de la salida: el nombre del dispositivo Bluetooth si se sabe. · Output label: the Bluetooth device name when known. */
+    public String salidaNombre() {
+        if (am.isBluetoothA2dpOn()) { String n = btName(); return n != null ? n : "Bluetooth"; }
+        return am.isWiredHeadsetOn() ? "Auriculares" : "Altavoz";
     }
 
     /** Volumen de música del Y1 al máximo si sale por Bluetooth. · Y1 music volume at max if it goes out over Bluetooth. */

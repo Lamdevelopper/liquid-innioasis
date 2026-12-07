@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <!-- Conectar Bluetooth desde Liquid: el servicio A2DP de MediaTek guarda la prioridad del
+         dispositivo en Settings.Secure. En /system/app se concede solo; instalado con adb, con root
+         (pm grant). · Connecting Bluetooth from Liquid: MediaTek's A2DP service stores the device
+         priority in Settings.Secure. Granted automatically in /system/app; installed with adb, via root. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

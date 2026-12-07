@@ -188,6 +188,15 @@ public final class LiquidActivity extends Activity implements KeyRouter.Listener
                     player.seekTo(ms < 0 ? Math.max(0, player.duration() + ms) : ms);
                 }
             }, new IntentFilter("app.liquidy1.SALTO"));
+            // `am broadcast -a app.liquidy1.BLUETOOTH` abre Ajustes → Bluetooth; con `--es p dispositivo`, Estadísticas → Innioasis Y1. Para capturas.
+            // Opens Settings → Bluetooth; with `--es p dispositivo`, Stats → Innioasis Y1. For captures.
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    nav.push("dispositivo".equals(i.getStringExtra("p"))
+                            ? new app.liquidy1.screens.DispositivoScreen(LiquidActivity.this)
+                            : new app.liquidy1.screens.BluetoothScreen(LiquidActivity.this));
+                }
+            }, new IntentFilter("app.liquidy1.BLUETOOTH"));
             // `am broadcast -a app.liquidy1.REPRODUCIR --es ruta /storage/sdcard0/Music/…/x.mp3`: abre esa canción. Para capturas. · `am broadcast -a app.liquidy1.REPRODUCIR --es ruta /storage/sdcard0/Music/…/x.mp3`: opens that track. For captures.
             registerReceiver(new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent i) {
@@ -636,7 +645,7 @@ public final class LiquidActivity extends Activity implements KeyRouter.Listener
             if (centerConsumed) { nav.top().onCenterUp(heldMs); return; }
             if (eqSheet.isOpen()) { if (!wasHold) eqSheet.onCenter(); return; }
             if (brightnessSheet.isOpen()) { if (!wasHold) brightnessSheet.onCenter(); return; }
-            if (cc.isOpen()) { if (!wasHold) cc.onCenter(); return; }
+            if (cc.isOpen()) { if (!wasHold) cc.onCenter(); else cc.onCenterLong(); return; }
             if (!wasHold) centerShort();
             else openMenu();
             return;

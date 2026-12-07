@@ -135,6 +135,7 @@ public final class L {
             new Rule("Vuelta (\\d+)(.*)", "Lap $1$2"),
             new Rule("(.+) no está disponible en este firmware", "@1 isn't available on this firmware"),
             new Rule("Cambiar a (.+)", "Switch to $1"),
+            new Rule("Olvidar (.+)", "Forget $1"),
             new Rule("El Y1 pasa a (.+?)\\. Tus temas, tu música y los ajustes de Liquid Y1 se quedan guardados\\.",
                     "The Y1 switches to $1. Your themes, music and Liquid Y1 settings stay saved."),
             new Rule("Versión (.+) · fase 1 \\(núcleo de uso\\)\\.", "Version $1 · phase 1 (core)."),
@@ -238,6 +239,53 @@ public final class L {
         put("Lo que más suena", "What you play most");
         put("Me gusta", "Liked");
         put("Auriculares", "Headphones");
+        put("Altavoz", "Speaker");
+        put("Abriendo el Bluetooth de Android", "Opening Android's Bluetooth");
+        put("Emparejar y conectar", "Pair and connect");
+        put("Desconectar", "Disconnect");
+        put("Conectar", "Connect");
+        put("Olvidar este dispositivo", "Forget this device");
+        put("El Y1 deja de conectarse a este dispositivo.", "The Y1 stops connecting to this device.");
+        put("Para volver a usarlo, ponlo en modo de emparejamiento y búscalo aquí.", "To use it again, put it in pairing mode and find it here.");
+        put("Dispositivo olvidado", "Device forgotten");
+        put("No se pudo olvidar", "Couldn't forget it");
+        put("Batería, CPU, RAM", "Battery, CPU, RAM");
+        put("Batería", "Battery");
+        put("Temperatura de la batería", "Battery temperature");
+        put("Voltaje", "Voltage");
+        put("Salud de la batería", "Battery health");
+        put("Frecuencia de la CPU", "CPU frequency");
+        put("Temperatura de la CPU", "CPU temperature");
+        put("Núcleos", "Cores");
+        put("RAM en uso", "RAM in use");
+        put("RAM de Liquid", "Liquid's RAM");
+        put("Memoria interna libre", "Internal storage free");
+        put("Tarjeta libre", "Card free");
+        put("Encendido desde hace", "Uptime");
+        put("cargando", "charging");
+        put("llena", "full");
+        put("con batería", "on battery");
+        put("Buena", "Good");
+        put("Caliente", "Overheating");
+        put("Agotada", "Dead");
+        put("Sobrevoltaje", "Over voltage");
+        put("Fría", "Cold");
+        put("Desconocida", "Unknown");
+        put("Midiendo…", "Measuring…");
+        put("En reposo", "Idle");
+        put("Mis dispositivos", "My devices");
+        put("Otros dispositivos", "Other devices");
+        put("No conectado", "Not connected");
+        put("Conectando…", "Connecting…");
+        put("Desconectando…", "Disconnecting…");
+        put("Emparejando…", "Pairing…");
+        put("Encendiendo…", "Turning on…");
+        put("Apagando…", "Turning off…");
+        put("Buscando…", "Searching…");
+        put("Buscar de nuevo", "Search again");
+        put("No se pudo emparejar", "Couldn't pair");
+        put("No se pudo conectar", "Couldn't connect");
+        put("Bluetooth aún no está listo", "Bluetooth isn't ready yet");
         put("En Now Playing: centro → Me gusta", "In Now Playing: center → Like");
         put("Quitar de Me gusta", "Remove from Liked");
         put("Añadida a Me gusta", "Added to Liked");

@@ -17,6 +17,7 @@ import app.liquidy1.library.ArtCache;
 import app.liquidy1.library.Library;
 import app.liquidy1.media.Player;
 import app.liquidy1.media.Sound;
+import app.liquidy1.screens.BluetoothScreen;
 import app.liquidy1.screens.ListScreen;
 
 /**
@@ -196,8 +197,48 @@ public final class ControlCenter extends View {
     private void readStatus() {
         BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
         AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
-        btSub = bt == null ? "No disponible" : !bt.isEnabled() ? "Apagado"
-                : am.isBluetoothA2dpOn() ? "Conectado" : "Encendido";
+        int st = bt == null ? -1 : bt.getState();
+        String name = app.player.btName();
+        btSub = bt == null ? "No disponible"
+                : st == BluetoothAdapter.STATE_TURNING_ON ? "Encendiendo…"
+                : st == BluetoothAdapter.STATE_TURNING_OFF ? "Apagando…"
+                : !bt.isEnabled() ? "Apagado"
+                : app.player.btConectando ? "Conectando…"
+                : am.isBluetoothA2dpOn() ? (name != null ? name : "Conectado") : "Encendido";
+    }
+
+    // Mientras está abierto, los cambios de Bluetooth (encender tarda segundos; conectar,
+    // más) se leen al llegar, no una vez a los 800 ms.
+    //
+    // While open, Bluetooth changes (turning on takes seconds; connecting, more) are
+    // read as they arrive, not once after 800 ms.
+    private final android.content.BroadcastReceiver btRx = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, android.content.Intent i) {
+            removeCallbacks(reread);
+            post(reread);
+            postDelayed(reread, 1500);   // el nombre llega un poco después de conectar · the name arrives a bit after connecting
+        }
+    };
+    private boolean btRxOn;
+
+    private void listenBt(boolean on) {
+        if (on == btRxOn) return;
+        btRxOn = on;
+        if (on) {
+            android.content.IntentFilter f = new android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+            f.addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+            getContext().registerReceiver(btRx, f);
+        } else {
+            try { getContext().unregisterReceiver(btRx); } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
+    /** Centro mantenido: en Bluetooth abre la lista de dispositivos. · Held center: on Bluetooth opens the device list. */
+    public void onCenterLong() {
+        if (focus != BT) { app.click.edge(); return; }
+        close();
+        app.click.step(0);
+        app.nav.push(new BluetoothScreen(app));
     }
 
     private final Runnable reread = new Runnable() {
@@ -286,6 +327,7 @@ public final class ControlCenter extends View {
 
     public void open() {
         readStatus();
+        listenBt(true);
         open = true;
         Prefs.put("ccUsed", true);   // la pista de primer uso se retira · the first-use hint is removed
         app.overlay.ccHint(false);
@@ -299,6 +341,7 @@ public final class ControlCenter extends View {
         if (!open) return;
         open = false;
         removeCallbacks(reread);
+        listenBt(false);
         if (covering) { covering = false; app.coverScreens(false); }   // antes de que empiece a subir · before it starts to rise
         openA.to(0, Motion.CC_OUT, Ease.DRAWER);
         invalidate();
@@ -307,6 +350,7 @@ public final class ControlCenter extends View {
     public void finishAnimations() { openA.finish(); slide.snap(slide.target()); invalidate(); }
 
     @Override protected void onDetachedFromWindow() {
+        listenBt(false);
         if (covering) { covering = false; app.coverScreens(false); }
         super.onDetachedFromWindow();
     }
@@ -451,8 +495,7 @@ public final class ControlCenter extends View {
             Look.drawText(c, t.title, tx, my - 4, tw);
             Look.text(Look.medium, 15, ink2(MINI));
             Look.drawText(c, t.artist, tx, my + 18, tw);
-            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
-            String out = am.isBluetoothA2dpOn() ? "bt" : am.isWiredHeadsetOn() ? "headphones" : "speaker";
+            String out = p.salida();
             Icons.draw(c, out, CAP_L + MINI_W - 46, my - 11, 22, p.playing ? ink(MINI) : ink2(MINI));
         }
         c.restoreToCount(layer);

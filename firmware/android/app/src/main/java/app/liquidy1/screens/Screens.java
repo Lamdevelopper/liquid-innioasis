@@ -89,6 +89,8 @@ public final class Screens {
         it.add(new Item("Artistas").icon("person").value(() -> String.valueOf(lib.artists.size())));
         it.add(new Item("Horas de música").icon("clock").value(() -> hours + " h"));
         it.add(new Item("Escuchas").icon("wave").value(() -> String.valueOf(plays)));
+        it.add(new Item("Innioasis Y1").icon("chip").chev().value(() -> "Batería, CPU, RAM")
+                .onSelect(() -> app.nav.push(new DispositivoScreen(app))));
         return new ListScreen(app, "Estadísticas", it);
     }
 
@@ -494,14 +496,8 @@ public final class Screens {
                 yn(app, "Invertir la rueda", "sync", "wheelInvert", false),
                 yn(app, "Vibración", "wave", "vibration", true),
                 new Item("Prueba de botones").icon("keys").chev().onSelect(() -> app.nav.push(new KeyTestScreen(app))))));
-        it.add(new Item("Bluetooth").icon("bt").value(() -> btState(app)).onSelect(() -> {
-            android.bluetooth.BluetoothAdapter bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
-            if (bt == null) { app.toast("Sin Bluetooth"); return; }
-            if (bt.isEnabled()) bt.disable(); else bt.enable();
-            app.click.step(0);
-            app.toast(bt.isEnabled() ? "Apagando Bluetooth" : "Encendiendo · se conecta a lo último emparejado");
-            app.refresh();
-        }));
+        it.add(new Item("Bluetooth").icon("bt").chev().value(() -> btState(app))
+                .onSelect(() -> app.nav.push(new BluetoothScreen(app))));
         it.add(new Item("Sonido").icon("sliders").chev()
                 .value(() -> Ajustes.liquid() ? "Motor Liquid" : "Android · " + Sound.presetName())
                 .onSelect(() -> app.nav.push(Sonido.screen(app))));
@@ -579,7 +575,9 @@ public final class Screens {
         if (bt == null) return "No disponible";
         if (!bt.isEnabled()) return "Apagado";
         android.media.AudioManager am = (android.media.AudioManager) app.getSystemService(android.content.Context.AUDIO_SERVICE);
-        return am.isBluetoothA2dpOn() ? "Conectado" : "Encendido";
+        String n = app.player.btName();
+        if (app.player.btConectando) return "Conectando…";
+        return am.isBluetoothA2dpOn() ? (n != null ? n : "Conectado") : "Encendido";
     }
 
     private static final int[] TIMEOUTS = {10000, 15000, 30000, 60000, 120000, 300000, 600000};

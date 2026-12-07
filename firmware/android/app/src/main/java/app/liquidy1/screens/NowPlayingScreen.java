@@ -413,10 +413,9 @@ public final class NowPlayingScreen extends Screen implements Player.Listener {
     private void drawFooter(Canvas c, Track t) {
         Player p = app.player;
         // Izquierda: la salida de audio, con su nombre. · Left: the audio output, with its name.
-        boolean bt = am.isBluetoothA2dpOn(), wired = am.isWiredHeadsetOn();
-        Icons.draw(c, bt ? "bt" : wired ? "headphones" : "speaker", M, ROW_Y - 8, 16, Look.CREAM_2);
+        Icons.draw(c, p.salida(), M, ROW_Y - 8, 16, Look.CREAM_2);
         Look.text(Look.medium, 13, Look.CREAM_2);
-        Look.drawText(c, bt ? "Bluetooth" : "Auriculares", M + 24, ROW_Y + 5, 200);
+        Look.drawText(c, p.salidaNombre(), M + 24, ROW_Y + 5, 200);
         // Derecha: Letra y Cola; a su izquierda, aleatorio y repetir si están activos. · Right: Letra and Cola; to their left, shuffle and repeat if active.
         float x = 480 - M - 18;
         Icons.draw(c, "queue", x, ROW_Y - 9, 18, Look.CREAM_2);

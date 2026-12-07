@@ -24,6 +24,10 @@ public final class Icons {
     private static final HashMap<String, String> SRC = new HashMap<>();
     private static final HashMap<String, Path> CACHE = new HashMap<>();
     // Los glifos de Inicio se trazaron como siluetas con recortes, en una caja de 24. · Home glyphs were traced as silhouettes with cutouts, in a 24 box.
+    // Trazo propio (en la caja de 24): los audífonos vienen de un SVG de trazo fino y con 2 se empastan. · Own stroke (in the 24 box): the buds come from a thin-stroke SVG and clog at 2.
+    private static final java.util.Map<String, Float> STROKE = new HashMap<>();
+    static { for (String n : new String[]{"earbuds", "earbud-l", "earbud-r"}) { STROKE.put(n, 1.7f); STROKE.put(n + "-s", 1.7f); } }
+
     private static final List<String> FILLED = Arrays.asList(
             "play", "pause", "wave", "note", "shuffle", "book", "radio", "grid", "gear");
 
@@ -185,7 +189,23 @@ public final class Icons {
         SRC.put("stop", "r6,6,12,12,2");
         SRC.put("heart", "M12 20s-7-4.4-9.3-8.8A5.2 5.2 0 0 1 12 6.4a5.2 5.2 0 0 1 9.3 4.8C19 15.6 12 20 12 20z");
         SRC.put("lyrics", "M4 5h16v11H9l-5 4zM8 9h8M8 12h5");
-        SRC.put("headphones", "M4 15v-3a8 8 0 0 1 16 0v3|r3,14,4,6,1.5|r17,14,4,6,1.5");
+        SRC.put("earbuds", "M1.43,10.56L1.43,17.76Q1.43,18.74 2.41,18.74L3.06,18.74Q4.04,18.74 4.04,17.76L4.04,12.31M1.53,6.2C2.84,4.78 5.02,5 7.09,6.64C9.06,8.16 9.17,10.02 7.79,11.65C6.44,13.29 4.8,13.03 2.95,11.65C1.03,10.24 -0.21,8.27 1.53,6.2ZM3.94,7.45L4.91,8.19C5.21,8.41 5.27,8.84 5.05,9.13C4.82,9.43 4.4,9.49 4.1,9.27L3.13,8.53C2.83,8.31 2.77,7.88 2.99,7.59C3.22,7.29 3.64,7.23 3.94,7.45ZM7.09,9.76L6.11,11.06M22.57,10.56L22.57,17.76Q22.57,18.74 21.59,18.74L20.94,18.74Q19.96,18.74 19.96,17.76L19.96,12.31M22.47,6.2C21.16,4.78 18.98,5 16.91,6.64C14.94,8.16 14.83,10.02 16.21,11.65C17.56,13.29 19.2,13.03 21.05,11.65C22.97,10.24 24.21,8.27 22.47,6.2ZM20.06,7.45L19.09,8.19C18.79,8.41 18.73,8.84 18.95,9.13C19.18,9.43 19.6,9.49 19.9,9.27L20.87,8.53C21.17,8.31 21.23,7.88 21.01,7.59C20.78,7.29 20.36,7.23 20.06,7.45ZM16.91,9.76L17.89,11.06");
+        // Cada audífono por separado: el que no está puesto se dibuja en gris. · Each bud on its own: the one not worn is drawn gray.
+        SRC.put("earbud-l", "M1.43,10.56L1.43,17.76Q1.43,18.74 2.41,18.74L3.06,18.74Q4.04,18.74 4.04,17.76L4.04,12.31M1.53,6.2C2.84,4.78 5.02,5 7.09,6.64C9.06,8.16 9.17,10.02 7.79,11.65C6.44,13.29 4.8,13.03 2.95,11.65C1.03,10.24 -0.21,8.27 1.53,6.2ZM3.94,7.45L4.91,8.19C5.21,8.41 5.27,8.84 5.05,9.13C4.82,9.43 4.4,9.49 4.1,9.27L3.13,8.53C2.83,8.31 2.77,7.88 2.99,7.59C3.22,7.29 3.64,7.23 3.94,7.45ZM7.09,9.76L6.11,11.06");
+        SRC.put("earbud-r", "M22.57,10.56L22.57,17.76Q22.57,18.74 21.59,18.74L20.94,18.74Q19.96,18.74 19.96,17.76L19.96,12.31M22.47,6.2C21.16,4.78 18.98,5 16.91,6.64C14.94,8.16 14.83,10.02 16.21,11.65C17.56,13.29 19.2,13.03 21.05,11.65C22.97,10.24 24.21,8.27 22.47,6.2ZM20.06,7.45L19.09,8.19C18.79,8.41 18.73,8.84 18.95,9.13C19.18,9.43 19.6,9.49 19.9,9.27L20.87,8.53C21.17,8.31 21.23,7.88 21.01,7.59C20.78,7.29 20.36,7.23 20.06,7.45ZM16.91,9.76L17.89,11.06");
+        // Por debajo de 20 px, sin la muesca interior: a ese tamaño es un punto pegado al borde. · Under 20 px, without the inner notch.
+        SRC.put("earbuds-s", "M1.43,10.56L1.43,17.76Q1.43,18.74 2.41,18.74L3.06,18.74Q4.04,18.74 4.04,17.76L4.04,12.31M1.53,6.2C2.84,4.78 5.02,5 7.09,6.64C9.06,8.16 9.17,10.02 7.79,11.65C6.44,13.29 4.8,13.03 2.95,11.65C1.03,10.24 -0.21,8.27 1.53,6.2ZM3.94,7.45L4.91,8.19C5.21,8.41 5.27,8.84 5.05,9.13C4.82,9.43 4.4,9.49 4.1,9.27L3.13,8.53C2.83,8.31 2.77,7.88 2.99,7.59C3.22,7.29 3.64,7.23 3.94,7.45ZM22.57,10.56L22.57,17.76Q22.57,18.74 21.59,18.74L20.94,18.74Q19.96,18.74 19.96,17.76L19.96,12.31M22.47,6.2C21.16,4.78 18.98,5 16.91,6.64C14.94,8.16 14.83,10.02 16.21,11.65C17.56,13.29 19.2,13.03 21.05,11.65C22.97,10.24 24.21,8.27 22.47,6.2ZM20.06,7.45L19.09,8.19C18.79,8.41 18.73,8.84 18.95,9.13C19.18,9.43 19.6,9.49 19.9,9.27L20.87,8.53C21.17,8.31 21.23,7.88 21.01,7.59C20.78,7.29 20.36,7.23 20.06,7.45Z");
+        SRC.put("earbud-l-s", "M1.43,10.56L1.43,17.76Q1.43,18.74 2.41,18.74L3.06,18.74Q4.04,18.74 4.04,17.76L4.04,12.31M1.53,6.2C2.84,4.78 5.02,5 7.09,6.64C9.06,8.16 9.17,10.02 7.79,11.65C6.44,13.29 4.8,13.03 2.95,11.65C1.03,10.24 -0.21,8.27 1.53,6.2ZM3.94,7.45L4.91,8.19C5.21,8.41 5.27,8.84 5.05,9.13C4.82,9.43 4.4,9.49 4.1,9.27L3.13,8.53C2.83,8.31 2.77,7.88 2.99,7.59C3.22,7.29 3.64,7.23 3.94,7.45Z");
+        SRC.put("earbud-r-s", "M22.57,10.56L22.57,17.76Q22.57,18.74 21.59,18.74L20.94,18.74Q19.96,18.74 19.96,17.76L19.96,12.31M22.47,6.2C21.16,4.78 18.98,5 16.91,6.64C14.94,8.16 14.83,10.02 16.21,11.65C17.56,13.29 19.2,13.03 21.05,11.65C22.97,10.24 24.21,8.27 22.47,6.2ZM20.06,7.45L19.09,8.19C18.79,8.41 18.73,8.84 18.95,9.13C19.18,9.43 19.6,9.49 19.9,9.27L20.87,8.53C21.17,8.31 21.23,7.88 21.01,7.59C20.78,7.29 20.36,7.23 20.06,7.45Z");
+        SRC.put("battery", "M21 10.5v3|r2,7,17,10,2.5");
+        SRC.put("chip", "M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3|r5,5,14,14,2|r9,9,6,6,1");
+        SRC.put("memory", "M6 18v3M10 18v3M14 18v3M18 18v3|r2,6,20,12,2|r6,9,4,5,0.5|r14,9,4,5,0.5");
+        SRC.put("sd", "M7 2h8l4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM9 6v3M12 6v3M15 6v3");
+        SRC.put("temp", "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 11v6");
+        SRC.put("speaker-bt", "M12 6.5v.01|c12,14.5,3.5|r5.5,2.5,13,19,3");
+        SRC.put("tv", "M8 21h8M12 17v4|r3,4,18,13,2");
+        SRC.put("headphones-bt", "M4 15v-3a8 8 0 0 1 16 0v3|r3,14,4,6,1.5|r17,14,4,6,1.5");
+        SRC.put("headphones", "M4 13v-2a8 8 0 0 1 16 0v2M5 18c0 2.5 3 3.5 7 3.5s7-1 7-3.5M12 21.5v1.5|r3,12,4,6,1.5|r17,12,4,6,1.5");
         SRC.put("keys", "r2,6,20,12,2|M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10");
         SRC.put("play", "M7 4l13 8-13 8z");
         SRC.put("pause", "r6,4,4,16,1|r14,4,4,16,1");
@@ -193,6 +213,7 @@ public final class Icons {
 
     /** Dibuja el icono `name` en un cuadrado de `size` px con esquina en (x, y). · Draws icon `name` in a `size` px square with its corner at (x, y). */
     public static void draw(Canvas c, String name, float x, float y, float size, int color) {
+        if (size < 20 && SRC.containsKey(name + "-s")) name = name + "-s";   // versión simplificada para tamaños chicos · simplified version for small sizes
         Path p = path(name);
         if (p == null) return;
         Paint paint = Look.iconPaint;
@@ -203,7 +224,7 @@ public final class Icons {
         c.save();
         c.translate(x, y);
         c.scale(k, k);
-        paint.setStrokeWidth(2f);
+        paint.setStrokeWidth(STROKE.containsKey(name) ? STROKE.get(name) : 2f);
         c.drawPath(p, paint);
         c.restore();
     }

@@ -37,6 +37,7 @@ import app.liquidy1.ui.Tiles;
 public class ListScreen extends Screen {
 
     public interface Text { String get(); }
+    public interface Pct { int get(); }
     public interface Preview { void draw(Canvas c, ListScreen s, Item it); }
     public interface Menu { List<MenuItem> get(); }
 
@@ -63,6 +64,9 @@ public class ListScreen extends Screen {
         public Item preview(Preview p) { preview = p; return this; }
         public Item onSelect(Runnable r) { onSelect = r; return this; }
         public Item menu(Menu m) { menu = m; return this; }
+        /** Anillo de batería tras el nombre: 0–100, o −1 para no dibujarlo. · Battery ring after the name: 0–100, or −1 for none. */
+        public Pct ring;
+        public Item ring(Pct r) { ring = r; return this; }
     }
 
     public final List<Item> items;
@@ -327,11 +331,35 @@ public class ListScreen extends Screen {
                 x = 48;
             }
             float right = it.chev ? 184 : 200;
+            int pct = it.ring != null ? it.ring.get() : -1;
+            if (pct >= 0) right -= RING + 8;   // sitio para el anillo · room for the ring
             Look.text(i == sel ? Look.semibold : Look.medium, 17, ink);
+            if (pct >= 0) {
+                float w = Math.min(Look.text.measureText(L.t(it.label.get())), right - x);
+                drawRing(c, x + w + 8 + RING / 2f, y + 21, pct);
+            }
             if (i == sel) drawMarquee(c, L.t(it.label.get()), x, y, right - x);
             else Look.drawText(c, it.label.get(), x, y + 27, right - x);
             if (it.chev) Icons.draw(c, "chev", 188, y + 15, 12, ink2);
         }
+    }
+
+    /** Diámetro del anillo de batería (algo menor que el texto). · Battery ring diameter (a bit smaller than the text). */
+    private static final float RING = 13;
+    private static final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.RectF ringBox = new android.graphics.RectF();
+
+    /** Anillo como el de iOS: pista oscura y arco desde arriba; rojo con 20 % o menos. · iOS-like ring. */
+    protected static void drawRing(Canvas c, float cx, float cy, int pct) {
+        float r = RING / 2f - 1;
+        ringBox.set(cx - r, cy - r, cx + r, cy + r);
+        ringPaint.setStyle(Paint.Style.STROKE);
+        ringPaint.setStrokeWidth(2.2f);
+        ringPaint.setStrokeCap(Paint.Cap.ROUND);
+        ringPaint.setColor(0x40FCF9F5);   // pista · track
+        c.drawOval(ringBox, ringPaint);
+        ringPaint.setColor(pct <= 20 ? 0xFFFF453A : 0xFF30D158);
+        c.drawArc(ringBox, -90, Math.max(4, 360f * pct / 100f), false, ringPaint);
     }
 
     private int marqueeSel = -1;
