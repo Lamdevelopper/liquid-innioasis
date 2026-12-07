@@ -416,6 +416,7 @@ public final class VideoActivity extends Activity implements SurfaceHolder.Callb
                     seekTo(to);
                 } else {
                     seekTo(position() + (btn == KeyRouter.NEXT ? JUMP_MS : -JUMP_MS));
+                    hud.jumped(btn == KeyRouter.NEXT ? 1 : -1);
                 }
                 break;
         }
@@ -524,6 +525,52 @@ public final class VideoActivity extends Activity implements SurfaceHolder.Callb
 
         @Override protected void onSizeChanged(int w, int hgt, int ow, int oh) { fit(); }
 
+        /** ⏮ ⏭ recién pulsados: el círculo de −10 / +10 se ilumina un momento. · ⏮ ⏭ just pressed: the −10 / +10 circle lights up briefly. */
+        long jumpAt;
+        int jumpDir;
+
+        void jumped(int dir) {
+            jumpDir = dir;
+            jumpAt = SystemClock.uptimeMillis();
+            show();
+        }
+
+        private final Path arrow = new Path();
+
+        /** Botón redondo de vidrio ahumado, como los del launcher. · Round smoked-glass button, like the launcher's. */
+        private void circle(Canvas c, float cx, float cy, int d, boolean lit) {
+            Look.drawPanel(c, cx - d / 2f, cy - d / 2f, d, d, d / 2, 0.42f, false);
+            if (lit) {
+                fill.setColor(0x33FCF9F5);
+                c.drawCircle(cx, cy, d / 2f - 1, fill);
+            }
+        }
+
+        /** Flecha circular con «10» dentro (−10 s / +10 s). · Circular arrow with «10» inside (−10 s / +10 s). */
+        private void tenIcon(Canvas c, float cx, float cy, float rad, int dir) {
+            Paint p = Look.iconPaint;
+            p.setColor(Look.CREAM);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.2f);
+            r.set(cx - rad, cy - rad, cx + rad, cy + rad);
+            // Arco de 300°, abierto arriba hacia el lado del giro. · 300° arc, open at the top toward the turning side.
+            float start = dir > 0 ? -60 : -120;
+            float sweep = dir > 0 ? -300 : 300;
+            c.drawArc(r, start, sweep, false, p);
+            // Punta de flecha en el extremo superior. · Arrowhead at the top end.
+            double a = Math.toRadians(start);
+            float ex = cx + (float) (rad * Math.cos(a)), ey = cy + (float) (rad * Math.sin(a));
+            float sx = dir > 0 ? -1 : 1;
+            arrow.reset();
+            arrow.moveTo(ex + sx * 5.5f, ey - 4.5f);
+            arrow.lineTo(ex, ey);
+            arrow.lineTo(ex + sx * 5.5f, ey + 4.5f);
+            c.drawPath(arrow, p);
+            text(Look.semibold, rad * 0.95f, Look.CREAM);
+            tp.setTextAlign(Paint.Align.CENTER);
+            c.drawText("10", cx, cy + rad * 0.34f, tp);
+        }
+
         @Override protected void onDraw(Canvas c) {
             int w = getWidth(), hgt = getHeight();
             long now = SystemClock.uptimeMillis();
@@ -542,81 +589,91 @@ public final class VideoActivity extends Activity implements SurfaceHolder.Callb
                 return;
             }
 
-            boolean vis = visibleAt(now);
-            if (!vis) return;
+            if (!visibleAt(now)) return;
             float a = alpha(now);
+            // El vídeo se oscurece un poco bajo los controles, como en iOS. · The video dims a little under the controls, as on iOS.
+            dim.setColor(Color.argb(Math.round(a * 72), 0, 0, 0));
+            c.drawRect(0, 0, w, hgt, dim);
             int save = a < 1f ? c.saveLayerAlpha(0, 0, w, hgt, Math.round(a * 255), Canvas.ALL_SAVE_FLAG) : -1;
 
-            // Arriba: cápsula con el título. · Top: capsule with the title.
-            text(Look.semibold, 15, Look.CREAM);
-            int tw = (int) Math.min(w - 2 * M, tp.measureText(title) + 36);
-            tw = Math.max(tw, 120);
-            Look.drawPanel(c, M, M, tw, TOP_H, TOP_H / 2, 0.55f, false);
-            drawText(c, title, M + 18, M + 22, tw - 36, false);
+            // Arriba a la izquierda: ✕ (↩ cierra). · Top left: ✕ (↩ closes).
+            int top = 36;
+            circle(c, M + top / 2f, M + top / 2f, top, false);
+            Paint ip = Look.iconPaint;
+            ip.setColor(Look.CREAM);
+            ip.setStyle(Paint.Style.STROKE);
+            ip.setStrokeWidth(2.2f);
+            float xc = M + top / 2f, yc = M + top / 2f, k = 6.5f;
+            c.drawLine(xc - k, yc - k, xc + k, yc + k, ip);
+            c.drawLine(xc - k, yc + k, xc + k, yc - k, ip);
 
-            // Cargando: cápsula centrada. · Loading: centered capsule.
-            if (loading) {
-                text(Look.medium, 14, Look.CREAM);
-                String l = t("Cargando…", "Loading…");
-                int lw = (int) tp.measureText(l) + 40;
-                Look.drawPanel(c, (w - lw) / 2f, hgt / 2f - 18, lw, 36, 18, 0.55f, false);
-                drawText(c, l, w / 2f, hgt / 2f + 5, lw, true);
-            }
-
-            // Abajo: panel flotante. · Bottom: floating panel.
-            float bx = M, by = hgt - M - BAR_H, bw = w - 2 * M;
-            Look.drawPanel(c, bx, by, (int) bw, BAR_H, BAR_R, 0.55f, false);
-            // ⏯ en su botón de vidrio. · ⏯ in its glass button.
-            float bs = 48, bcx = bx + 12, bcy = by + (BAR_H - bs) / 2f;
-            Look.drawCapsuleGlass(c, bcx, bcy, (int) bs, (int) bs, false);
-            boolean isPlaying = playing() && scrubTo < 0;
-            Icons.draw(c, isPlaying ? "pause" : "play", bcx + 12, bcy + 12, 24, Look.CREAM);
-
-            int pos = scrubTo >= 0 ? scrubTo : position();
-            float x0 = bcx + bs + 16, x1 = bx + bw - 20, ty = by + 30;
-            // Barra: pista al 25 %, avance crema y perilla (más grande al arrastrar). · Bar: 25% track, cream progress and knob (bigger while scrubbing).
-            r.set(x0, ty - 2.5f, x1, ty + 2.5f);
+            // Arriba a la derecha: volumen (la rueda lo cambia). · Top right: volume (the wheel changes it).
+            int vw = 150;
+            float vx = w - M - vw, vy = M;
+            Look.drawPanel(c, vx, vy, vw, top, top / 2, 0.42f, false);
+            int v = am.getStreamVolume(AudioManager.STREAM_MUSIC), vm = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            float tx0 = vx + 16, tx1 = vx + vw - 42, tyv = vy + top / 2f;
+            boolean volLit = now - volumeAt < 600;
+            r.set(tx0, tyv - (volLit ? 3 : 2.5f), tx1, tyv + (volLit ? 3 : 2.5f));
             fill.setColor(0x40FCF9F5);
-            c.drawRoundRect(r, 2.5f, 2.5f, fill);
-            if (duration > 0) {
-                float k = Math.max(0f, Math.min(1f, pos / (float) duration));
-                float kx = x0 + (x1 - x0) * k;
-                r.set(x0, ty - 2.5f, kx, ty + 2.5f);
-                fill.setColor(Look.CREAM);
-                c.drawRoundRect(r, 2.5f, 2.5f, fill);
-                fill.setColor(0x33000000);
-                c.drawCircle(kx, ty + 1, scrubTo >= 0 ? 9 : 6, fill);
-                fill.setColor(Look.CREAM);
-                c.drawCircle(kx, ty, scrubTo >= 0 ? 8 : 5.5f, fill);
-            }
-            // Tiempos debajo: transcurrido y restante. · Times below: elapsed and remaining.
-            text(scrubTo >= 0 ? Look.semibold : Look.medium, 13, scrubTo >= 0 ? Look.CREAM : Look.CREAM_2);
-            c.drawText(Videos.clock(pos), x0, ty + 24, tp);
-            if (duration > 0) {
-                text(Look.medium, 13, Look.CREAM_2);
-                tp.setTextAlign(Paint.Align.RIGHT);
-                c.drawText("−" + Videos.clock(Math.max(0, duration - pos)), x1, ty + 24, tp);
+            c.drawRoundRect(r, 3, 3, fill);
+            r.right = tx0 + (tx1 - tx0) * v / vm;
+            fill.setColor(Look.CREAM);
+            c.drawRoundRect(r, 3, 3, fill);
+            Icons.draw(c, "speaker", vx + vw - 32, tyv - 10, 20, Look.CREAM);
+
+            // Centro: −10, ⏯, +10. · Center: −10, ⏯, +10.
+            float cy = hgt / 2f - 8, cx = w / 2f;
+            boolean lit = now - jumpAt < 220;
+            circle(c, cx - 96, cy, 48, lit && jumpDir < 0);
+            tenIcon(c, cx - 96, cy, 12, -1);
+            circle(c, cx + 96, cy, 48, lit && jumpDir > 0);
+            tenIcon(c, cx + 96, cy, 12, 1);
+            if (loading) {
+                circle(c, cx, cy, 68, false);
+                text(Look.medium, 12, Look.CREAM_2);
+                tp.setTextAlign(Paint.Align.CENTER);
+                c.drawText(t("Cargando…", "Loading…"), cx, cy + 5, tp);
+            } else {
+                circle(c, cx, cy, 68, false);
+                boolean isPlaying = playing() && scrubTo < 0;
+                Icons.draw(c, isPlaying ? "pause" : "play", cx - 16, cy - 16, 32, Look.CREAM);
             }
 
-            // Volumen: cápsula vertical a la derecha, si acaba de cambiar. · Volume: vertical capsule on the right, if it just changed.
-            if (now - volumeAt < HUD_MS) {
-                int v = am.getStreamVolume(AudioManager.STREAM_MUSIC), vm = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                float vx = w - M - VOL_W, vy = M + TOP_H + 14;
-                Look.drawPanel(c, vx, vy, VOL_W, VOL_H, VOL_W / 2, 0.55f, false);
-                float inset = 5, top = vy + inset, bot = vy + VOL_H - inset - 30;
-                r.set(vx + inset + 7, top + 6, vx + VOL_W - inset - 7, bot);
-                fill.setColor(0x40FCF9F5);
-                c.drawRoundRect(r, 4, 4, fill);
-                r.top = bot - (bot - top - 6) * v / vm;
+            // Abajo: título con sombra y la cápsula de la barra. · Bottom: shadowed title and the bar capsule.
+            int bh = 36;
+            float by = hgt - M - bh;
+            text(Look.semibold, 20, Look.CREAM);
+            tp.setShadowLayer(6, 0, 1, 0x99000000);
+            drawText(c, title, M + 10, by - 14, w - 2 * M - 20, false);
+            tp.clearShadowLayer();
+
+            Look.drawPanel(c, M, by, w - 2 * M, bh, bh / 2, 0.42f, false);
+            int pos = scrubTo >= 0 ? scrubTo : position();
+            text(scrubTo >= 0 ? Look.semibold : Look.medium, 12, scrubTo >= 0 ? Look.CREAM : Look.CREAM_2);
+            String el = Videos.clock(pos), rem = duration > 0 ? "−" + Videos.clock(Math.max(0, duration - pos)) : "";
+            float ty = by + bh / 2f;
+            c.drawText(el, M + 16, ty + 4.5f, tp);
+            float elw = tp.measureText(duration >= 3600000 ? "0:00:00" : "00:00");
+            text(Look.medium, 12, Look.CREAM_2);
+            tp.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(rem, w - M - 16, ty + 4.5f, tp);
+            float remw = tp.measureText(duration >= 3600000 ? "−0:00:00" : "−00:00");
+            float x0 = M + 16 + elw + 10, x1 = w - M - 16 - remw - 10;
+            float th = scrubTo >= 0 ? 3.5f : 2.5f;
+            r.set(x0, ty - th, x1, ty + th);
+            fill.setColor(0x40FCF9F5);
+            c.drawRoundRect(r, th, th, fill);
+            if (duration > 0) {
+                r.right = x0 + (x1 - x0) * Math.max(0f, Math.min(1f, pos / (float) duration));
                 fill.setColor(Look.CREAM);
-                c.drawRoundRect(r, 4, 4, fill);
-                Icons.draw(c, "speaker", vx + (VOL_W - 18) / 2f, vy + VOL_H - 26, 18, Look.CREAM);
+                c.drawRoundRect(r, th, th, fill);
             }
 
             if (save >= 0) c.restoreToCount(save);
-            // Animando o con el tiempo corriendo: siguiente cuadro; quieto, cada segundo. · Animating or with time running: next frame; still, every second.
-            boolean fading = a > 0f && a < 1f;
-            if (fading || (!pinned() && now - shownAt >= HUD_MS)) postInvalidateOnAnimation();
+            // Animando o con el tiempo corriendo: siguiente cuadro; quieto, cada poco. · Animating or with time running: next frame; still, every so often.
+            boolean anim = (a > 0f && a < 1f) || lit || volLit || (!pinned() && now - shownAt >= HUD_MS);
+            if (anim) postInvalidateOnAnimation();
             else postInvalidateDelayed(playing() ? 250 : 1000);
         }
     }
